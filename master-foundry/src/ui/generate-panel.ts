@@ -508,11 +508,6 @@ export class GeneratePanel {
             }
         }
 
-        // D&D5e: proficiency is stored in system.proficient
-        if ('proficient' in sys) {
-            return 'system.proficient';
-        }
-
         // Default: system.value (Hitos, many generic systems)
         return 'system.value';
     }

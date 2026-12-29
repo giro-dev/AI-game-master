@@ -6,6 +6,7 @@
  */
 
 import { GeneratePanel } from './generate-panel.js';
+import { wireSubtabs } from './panel-utils.js';
 import type { PanelContext } from './panel-utils.js';
 
 export class GenerateApplication extends Application {
@@ -55,36 +56,7 @@ export class GenerateApplication extends Application {
     activateListeners(html: any): void {
         super.activateListeners(html);
         this._panel.activateListeners(html);
-        this._wireSubtabs(html);
-    }
-
-    private _wireSubtabs(html: any): void {
-        const btnSel = '.ai-gm-subtabs .ai-gm-tab-btn, .ai-gm-subtabs .item';
-        const allContents = html.find('.ai-gm-subtab-content');
-        const allBtns = html.find(btnSel);
-        console.log(`[AI-GM] GenerateApp._wireSubtabs: found ${allBtns.length} buttons, ${allContents.length} content divs`);
-
-        const activate = (subtab: string): void => {
-            allBtns.removeClass('active');
-            html.find(`${btnSel.split(',').map(s => `${s.trim()}[data-subtab="${subtab}"]`).join(',')}`).addClass('active');
-            allContents.removeClass('active');
-            const target = html.find(`.ai-gm-subtab-content[data-subtab-content="${subtab}"]`);
-            target.addClass('active');
-            console.log(`[AI-GM] GenerateApp.activate("${subtab}"): target=${target.length}, hasActive=${target.hasClass('active')}`);
-        };
-
-        allBtns.off('click.subtabs').on('click.subtabs', (ev: any) => {
-            ev.preventDefault();
-            const subtab = String(ev.currentTarget?.dataset?.subtab ?? '');
-            if (subtab) activate(subtab);
-        });
-
-        const activeBtn = html.find(`${btnSel.split(',').map(s => `${s.trim()}.active`).join(',')}`).first();
-        const init = activeBtn.length
-            ? String(activeBtn.data('subtab'))
-            : String(allBtns.first().data('subtab') ?? '');
-        console.log(`[AI-GM] GenerateApp._wireSubtabs: init subtab="${init}"`);
-        if (init) activate(init);
+        wireSubtabs(html);
     }
 }
 

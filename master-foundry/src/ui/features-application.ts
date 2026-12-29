@@ -75,30 +75,6 @@ export class FeaturesApplication extends Application {
     activateListeners(html: any): void {
         super.activateListeners(html);
         this._panel.activateListeners(html);
-        this._wireSubtabs(html);
-    }
-
-    private _wireSubtabs(html: any): void {
-        const btnSel = '.ai-gm-subtabs .ai-gm-tab-btn, .ai-gm-subtabs .item';
-
-        const activate = (subtab: string): void => {
-            html.find(btnSel).removeClass('active');
-            html.find(`${btnSel.split(',').map(s => `${s.trim()}[data-subtab="${subtab}"]`).join(',')}`).addClass('active');
-            html.find('.ai-gm-subtab-content').removeClass('active');
-            html.find(`.ai-gm-subtab-content[data-subtab-content="${subtab}"]`).addClass('active');
-        };
-
-        html.find(btnSel).off('click.subtabs').on('click.subtabs', (ev: any) => {
-            ev.preventDefault();
-            const subtab = String(ev.currentTarget?.dataset?.subtab ?? '');
-            if (subtab) activate(subtab);
-        });
-
-        const activeBtn = html.find(`${btnSel.split(',').map(s => `${s.trim()}.active`).join(',')}`).first();
-        const init = activeBtn.length
-            ? String(activeBtn.data('subtab'))
-            : String(html.find(btnSel).first().data('subtab') ?? '');
-        if (init) activate(init);
     }
 }
 
