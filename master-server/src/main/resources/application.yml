@@ -48,7 +48,7 @@ spring:
         index-name: vector-store
         initialize-schema: true
         dimensions: 1536
-        similarity: cosine
+        similarity: cosinesimil
         use-approximate-knn: true
 
   servlet:
