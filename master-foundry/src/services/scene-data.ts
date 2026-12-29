@@ -1,0 +1,75 @@
+/**
+ * Pure translation from the canonical scene to Foundry document data.
+ * No Foundry globals here, so it can be tested with plain Node.
+ */
+
+import type { SceneDefinition, SceneToken, WallKind } from '../types/scene.js';
+
+export interface GridUnits { distance: number; units: string; }
+
+/** Movement/sense restriction: 0 none, 20 normal. Door: 0 none, 1 door, 2 secret. State: 0 closed, 2 locked. */
+const WALLS: Record<WallKind, Record<string, number>> = {
+    WALL:        { move: 20, sight: 20, light: 20, sound: 20, door: 0, ds: 0 },
+    WINDOW:      { move: 20, sight: 0,  light: 0,  sound: 20, door: 0, ds: 0 },
+    DOOR:        { move: 20, sight: 20, light: 20, sound: 20, door: 1, ds: 0 },
+    LOCKED_DOOR: { move: 20, sight: 20, light: 20, sound: 20, door: 1, ds: 2 },
+    SECRET_DOOR: { move: 20, sight: 20, light: 20, sound: 20, door: 2, ds: 0 },
+};
+
+const DISPOSITIONS: Record<string, number> = { hostile: -1, neutral: 0, friendly: 1 };
+
+export function buildSceneData(scene: SceneDefinition, imagePath: string, generation: number, grid: GridUnits): any {
+    const px = scene.grid.cellSize;
+    const start = scene.partyStart[0] ?? { col: 0, row: 0 };
+
+    const data: any = {
+        name: scene.name,
+        width: scene.grid.columns * px,
+        height: scene.grid.rows * px,
+        // Any padding would shift the image but not the wall coordinates.
+        padding: 0,
+        grid: { type: 1, size: px, distance: grid.distance, units: grid.units },
+        tokenVision: true,
+        initial: { x: (start.col + 0.5) * px, y: (start.row + 0.5) * px, scale: 0.6 },
+        walls: scene.walls.map(w => ({
+            c: [w.x1 * px, w.y1 * px, w.x2 * px, w.y2 * px],
+            ...WALLS[w.kind],
+        })),
+        lights: scene.lights.map(l => ({
+            x: Math.round(l.x * px),
+            y: Math.round(l.y * px),
+            config: {
+                bright: l.bright * grid.distance,
+                dim: l.dim * grid.distance,
+                color: l.color,
+                alpha: 0.35,
+                animation: { type: l.animation, speed: 2, intensity: 3 },
+            },
+        })),
+        flags: { 'ai-gm': { sceneId: scene.id, schemaVersion: scene.schemaVersion } },
+    };
+
+    // v14 moved the background image from the scene to its levels.
+    if (generation >= 14) data.levels = [{ name: scene.name, background: { src: imagePath } }];
+    else data.background = { src: imagePath };
+
+    // v12 grouped the lighting settings under `environment`.
+    if (generation >= 12) data.environment = { darknessLevel: scene.darkness, globalLight: { enabled: scene.globalLight } };
+    else Object.assign(data, { darkness: scene.darkness, globalLight: scene.globalLight });
+
+    return data;
+}
+
+/** Position and state of a token; everything else comes from its actor. */
+export function tokenPlacement(token: SceneToken, cellSize: number): any {
+    return {
+        x: token.col * cellSize,
+        y: token.row * cellSize,
+        width: token.size,
+        height: token.size,
+        hidden: token.hidden,
+        disposition: DISPOSITIONS[token.disposition] ?? 0,
+    };
+}
+
+export const nameKey = (name: string): string => name.trim().toLowerCase();

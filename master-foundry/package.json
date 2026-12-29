@@ -6,13 +6,12 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
-    "clean": "rm -rf dist/"
+    "clean": "rm -rf dist/",
+    "test": "npm run build && node --test \"tests/*.test.mjs\""
   },
   "devDependencies": {
-    "typescript": "^5.3.3",
     "@types/jquery": "^3.5.29",
-    "@league-of-foundry-developers/foundry-vtt-types": "^12.331.5"
+    "typescript": "^5.3.3"
   },
   "type": "module"
 }
-

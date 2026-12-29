@@ -4,6 +4,50 @@ description: "Disseny d'integració del generador de mapes 2D amb IA a AI Game M
 weight: 90
 ---
 
+## Estat actual
+
+✅ **Implementat**: del text a una escena jugable a Foundry, amb revisió prèvia del GM (finestra *Scene Studio*).
+
+```mermaid
+flowchart LR
+  A["Text del GM"] --> B["ScenePlannerAgent (LLM)"]
+  B --> C["ScenePlan: contingut, sense coordenades"]
+  C --> D["ScenePlanNormalizer"]
+  D --> E["SceneLayoutEngine"]
+  E --> F["SceneValidator"]
+  F -->|no jugable| E
+  F -->|correcte| G["SceneRenderer: imatge"]
+  G --> H["Vista prèvia i importació a Foundry"]
+```
+
+La regla que ho fa coherent: **l'LLM decideix què hi ha; el codi decideix on**. Parets, portes, llums, mobles, tokens i
+imatge surten tots de la mateixa graella, i per això no es poden contradir.
+
+| Peça | Fitxer |
+|---|---|
+| Pla (LLM) | `scene/application/ScenePlannerAgent.java`, `prompts/scene_planner_system.txt` |
+| Plànol, mobles i tokens | `scene/geometry/SceneLayoutEngine.java` |
+| Comprovació de jugabilitat | `scene/geometry/SceneValidator.java` |
+| Imatge | `scene/render/SceneRenderer.java` |
+| Mobles disponibles | `scene/geometry/PropType.java` |
+| Importació | `master-foundry/src/services/scene-importer.ts`, `scene-data.ts` |
+
+El validador recorre l'escena acabada des del punt d'entrada i exigeix que tot el terra sigui accessible, que les parets no
+tinguin fuites, que cap moble en tapi un altre i que cada token sigui en una casella lliure. Si falla, es prova una altra distribució.
+
+`POST /api/scenes/generate` accepta `prompt`, o bé `plan` i `seed` d'una resposta anterior. Amb `plan` no es crida l'LLM:
+és el que fa el botó *New layout*. El mateix pla amb la mateixa llavor repeteix l'escena.
+
+**Diferències amb el disseny original d'aquesta pàgina**: les coordenades són en caselles i no en píxels; no hi ha persistència,
+estats ni versions al servidor; i la imatge la dibuixa el codi, no un generador d'imatges.
+
+**Pendent**: edició manual a la vista prèvia, plantes múltiples, sons, i un acabat artístic amb un model d'imatges que
+redibuixi el mapa a partir de la imatge actual sense moure les parets.
+
+---
+
+El que segueix és el disseny original, útil per a les fases pendents.
+
 # Objectiu
 
 Afegir a AI Game Master un **Scene Studio** per generar escenes 2D jugables —mapa, parets, portes, il·luminació i ambient— i revisar-les abans d'importar-les a Foundry VTT.
@@ -285,8 +329,6 @@ Conseqüències:
 - `SceneDefinition` hauria de portar una llista de nivells des de la versió 1.0, encara que al principi només n'hi hagi un. Afegir plantes més endavant no trencarà el contracte.
 - `Scene.padding` és `0.25` per defecte i desplaça l'origen de la imatge dins del canvas. L'importador ha de fixar `padding: 0` o sumar el desplaçament a parets i llums.
 - El radi de les llums (`config.dim` i `config.bright`) es mesura en unitats de joc (peus, metres), no en píxels: cal convertir-lo amb `grid.distance / grid.size`.
-
-`package.json` encara declara els tipus `^12.331.5`. Cal actualitzar-los quan es comenci l'adaptador.
 
 ### Relació amb les escenes d'aventura
 

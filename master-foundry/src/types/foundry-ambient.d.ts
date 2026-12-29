@@ -15,6 +15,9 @@ declare const Hooks: any;
 declare const CONFIG: any;
 declare const Actor: any;
 declare const Item: any;
+declare const Scene: any;
+declare const Folder: any;
+declare const FilePicker: any;
 declare const Dialog: any;
 declare const ChatMessage: any;
 
@@ -49,6 +52,7 @@ interface AiGmNamespace {
     libraryApp: any;
     configApp: any;
     featuresApp: any;
+    sceneApp: any;
     /** Legacy: open the popup that matches the given tab name. */
     open(tab?: string): void;
 }

@@ -24,7 +24,7 @@ AI-driven Game Master orchestration engine for tabletop RPGs. Integrates LLMs, R
 - **Target:** ES2020
 - **Platform:** Foundry VTT module (v11 to v14)
 - **Build:** `tsc` (no bundler)
-- **Dependencies:** jQuery (Foundry built-in), Foundry VTT types
+- **Dependencies:** jQuery (Foundry built-in); Foundry types are ambient
 
 ### Infrastructure
 - **Docker Compose:** PostgreSQL, OpenSearch, OpenSearch Dashboards, Whisper, Piper TTS
@@ -43,6 +43,7 @@ master-server/
     repository/      # Spring Data repositories
     service/         # Business logic, AI agents, TTS/STT services
     pdf_extractor/   # PDF parsing for adventure books
+    scene/           # Scene Studio: LLM plan -> deterministic layout, validation and image
   src/main/resources/
     application.yml  # All configuration (Spring, AI, TTS, audio, etc.)
     prompts/         # LLM prompt templates (*.txt with {placeholders})

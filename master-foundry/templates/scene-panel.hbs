@@ -1,0 +1,33 @@
+<div class="ai-gm-panel">
+  <div class="form-group">
+    <label for="gm-scene-prompt">Scene description</label>
+    <textarea id="gm-scene-prompt" rows="4" placeholder="A roadside tavern at night. Bandits hold the innkeeper hostage and there is a hidden way in through the cellar…">{{prompt}}</textarea>
+    <p class="hint">Say what the place is, what happens there and who is in it.</p>
+  </div>
+  <div class="form-group">
+    <label for="gm-scene-actor-type">Creatures without an actor</label>
+    <select id="gm-scene-actor-type">
+      {{#each actorTypes}}
+      <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>Create as: {{this.label}}</option>
+      {{/each}}
+      <option value="" {{#if noActors}}selected{{/if}}>Leave them out</option>
+    </select>
+    <p class="hint">Actors with the same name are reused. New ones have a token but no stats.</p>
+  </div>
+  <div class="btn-row">
+    <button type="button" class="btn btn-primary btn-block" data-action="generate-scene"><i class="fas fa-wand-magic-sparkles"></i> Generate</button>
+    <button type="button" class="btn btn-block" data-action="relayout-scene" title="Same rooms and creatures, another floor plan"><i class="fas fa-shuffle"></i> New layout</button>
+    <button type="button" class="btn btn-success btn-block" data-action="import-scene"><i class="fas fa-file-import"></i> Create in Foundry</button>
+  </div>
+  <div class="progress-container" id="gm-scene-progress">
+    <div class="progress-status">
+      <i class="fas fa-spinner fa-spin"></i>
+      <span id="gm-scene-progress-text"></span>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="gm-scene-progress-bar"></div>
+    </div>
+  </div>
+  <label class="hint"><input type="checkbox" id="gm-scene-overlay" {{#if showOverlay}}checked{{/if}} /> Show walls, doors, lights and tokens</label>
+  <div id="gm-scene-result"></div>
+</div>

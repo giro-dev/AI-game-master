@@ -1,6 +1,6 @@
 # AI Game Master
 
-Assistent de direcció de joc amb IA per a **Foundry VTT**: generació de personatges i objectes, consulta de manuals (RAG), direcció d'aventures i veu.
+Assistent de direcció de joc amb IA per a **Foundry VTT**: generació de personatges, objectes i escenes jugables, consulta de manuals (RAG), direcció d'aventures i veu.
 
 | Directori | Què hi ha |
 |---|---|
@@ -30,11 +30,11 @@ Enllaça `master-foundry/` a `Data/modules/ai-gm` de Foundry, activa el mòdul i
 
 ```bash
 cd master-server && ./gradlew test    # necessita PostgreSQL i OpenSearch en marxa
-cd master-foundry && npm run build
+cd master-foundry && npm test
 ```
 
 ## Documentació
 
 - [Documentació tècnica](docs/content/tecnica/_index.md)
-- [Generació de mapes i escenes](docs/content/tecnica/generacio-escenes.md) (disseny, encara no implementat)
+- [Generació de mapes i escenes](docs/content/tecnica/generacio-escenes.md)
 - [Punts de millora](docs/content/millores/_index.md)

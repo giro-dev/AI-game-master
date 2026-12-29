@@ -185,7 +185,7 @@ Afegir **Flyway** amb una migració inicial a partir de l'esquema actual.
 - 🔎 **Idioma**: el valor per defecte és català, però `ItemGenerationService` fixa `"en"` i la creació de personatges agafa `"en"` si no se n'indica cap.
   💡 Llegir sempre `game-master.chat.default-language`.
 - ✅ **Higiene del repo**: `README.md` i `.gitignore` a l'arrel; `.idea/` ja no es versiona.
-- 🔎 **Application V1**: totes les finestres del mòdul encara són `Application`/`Dialog` V1, obsoletes. 💡 Migrar-les a `ApplicationV2`; les finestres noves (Scene Studio) ja s'hi haurien de fer.
+- 🔎 **Application V1**: totes les finestres del mòdul encara són `Application`/`Dialog` V1, obsoletes. 💡 Migrar-les a `ApplicationV2`.
 
 ## Full de ruta proposat
 

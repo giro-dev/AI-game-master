@@ -774,3 +774,22 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ─── Scene Studio preview ──────────────────────────────────────────── */
+.ai-gm-panel .scene-preview {
+  position: relative;
+  margin: 0.5rem 0;
+}
+
+.ai-gm-panel .scene-preview img {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.ai-gm-panel .scene-preview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

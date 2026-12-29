@@ -15,6 +15,7 @@ import { LibraryApplication } from './ui/library-application.js';
 import { ConfigApplication } from './ui/config-application.js';
 import { FeaturesApplication } from './ui/features-application.js';
 import { TranscriptionApplication } from './ui/transcription-application.js';
+import { SceneApplication } from './ui/scene-application.js';
 import { SystemSkillRegistry } from './skills/system-skill.js';
 import { registerActorContextEntries } from './utils/context-menu.js';
 import { registerSettings, getServerUrl, canUserAccessFeature } from './settings.js';
@@ -47,6 +48,7 @@ Hooks.on('ready', () => {
     let configApp: ConfigApplication | null = null;
     let featuresApp: FeaturesApplication | null = null;
     let transcriptionApp: TranscriptionApplication | null = null;
+    let sceneApp: SceneApplication | null = null;
 
     // ── Skill Registry — per-system declarative adapters ──
     try {
@@ -85,6 +87,8 @@ Hooks.on('ready', () => {
     try { featuresApp = new FeaturesApplication(); } catch (e) { console.error('[AI-GM] FeaturesApplication init failed:', e); }
     try { transcriptionApp = new TranscriptionApplication(); } catch (e) { console.error('[AI-GM] TranscriptionApplication init failed:', e); }
 
+    try { sceneApp = new SceneApplication(); } catch (e) { console.error('[AI-GM] SceneApplication init failed:', e); }
+
     // Wire the session panel into the features app for world-state collection
     if (featuresApp && sessionApp) {
         featuresApp.setSessionPanel(sessionApp.getPanel());
@@ -104,6 +108,7 @@ Hooks.on('ready', () => {
         configApp,
         featuresApp,
         transcriptionApp,
+        sceneApp,
         /** Legacy entry-point: open the popup that matches the given tab name. */
         open(tab: string = 'generator'): void {
             const mapping: Record<string, any> = {
@@ -113,6 +118,7 @@ Hooks.on('ready', () => {
                 configuration:  configApp,
                 'game-director': featuresApp,
                 transcription:  transcriptionApp,
+                scenes:         sceneApp,
             };
             const app = mapping[tab] ?? generateApp;
             if (app) {
@@ -234,6 +240,14 @@ Hooks.on('getSceneControlButtons', (controls: any) => {
             visible: canUseGenerator,
             onChange: () => openApp(game.aiGM?.generateApp)
         },
+        'ai-gm-scenes': {
+            name: 'ai-gm-scenes',
+            title: 'Scene Studio',
+            icon: 'fa-solid fa-map',
+            button: true,
+            visible: isGM, // creating scenes and actors is GM-only
+            onChange: () => openApp(game.aiGM?.sceneApp)
+        },
         'ai-gm-chat': {
             name: 'ai-gm-chat',
             title: 'Chat',
@@ -296,6 +310,7 @@ Hooks.on('getSceneControlButtons', (controls: any) => {
     if (!controls.find((c: any) => c.name === 'ai-gm')) {
         const legacyTools: any[] = [];
         if (canUseGenerator)     legacyTools.push({ name: 'ai-gm-generator',    title: 'Generator',     icon: 'fas fa-magic',      button: true, onClick: () => openApp(game.aiGM?.generateApp) });
+        if (isGM)                legacyTools.push({ name: 'ai-gm-scenes',       title: 'Scene Studio',  icon: 'fas fa-map',        button: true, onClick: () => openApp(game.aiGM?.sceneApp) });
         if (canUseChat)          legacyTools.push({ name: 'ai-gm-chat',         title: 'Chat',          icon: 'fas fa-comments',   button: true, onClick: () => openApp(game.aiGM?.sessionApp) });
         if (canUseLibrary)       legacyTools.push({ name: 'ai-gm-library',      title: 'Library',       icon: 'fas fa-book',       button: true, onClick: () => openApp(game.aiGM?.libraryApp) });
         if (canUseConfig)        legacyTools.push({ name: 'ai-gm-configuration',title: 'Configuration', icon: 'fas fa-cogs',       button: true, onClick: () => openApp(game.aiGM?.configApp) });
