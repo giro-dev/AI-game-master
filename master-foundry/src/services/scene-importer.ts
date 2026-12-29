@@ -2,7 +2,7 @@
 
 import type { SceneResult, SceneToken } from '../types/scene.js';
 import { MODULE_ID } from '../settings.js';
-import { buildSceneData, nameKey, tokenPlacement } from './scene-data.js';
+import { buildSceneData, darkRegions, nameKey, tokenPlacement } from './scene-data.js';
 import { drawToken } from './token-art.js';
 
 export interface ImportOutcome {
@@ -55,6 +55,17 @@ export async function importScene(result: SceneResult, newActorType: string): Pr
     const scene = await Scene.create(data);
     if (!scene) throw new Error('Foundry did not create the scene');
 
+    try {
+        return await populate(scene, result, newActorType, generation);
+    } catch (e) {
+        // Do not leave half a scene behind: a retry would take it for a finished one.
+        await scene.delete().catch(() => undefined);
+        throw e;
+    }
+}
+
+async function populate(scene: any, result: SceneResult, newActorType: string, generation: number): Promise<ImportOutcome> {
+    const { scene: definition } = result;
     const outcome: ImportOutcome = { scene, tokens: 0, createdActors: [], skipped: [] };
     const byName = new Map<string, SceneToken[]>();
     for (const token of definition.tokens) {
@@ -80,6 +91,16 @@ export async function importScene(result: SceneResult, newActorType: string): Pr
         }
     }
     if (tokenData.length) outcome.tokens = (await scene.createEmbeddedDocuments('Token', tokenData)).length;
+
+    const regions = generation >= 12 ? darkRegions(definition) : [];
+    if (regions.length) {
+        try {
+            await scene.createEmbeddedDocuments('Region', regions);
+        } catch (e) {
+            console.warn('[AI-GM] Dark rooms could not be set up:', e);
+            ui.notifications.warn('Dark rooms could not be set up; daylight will light them.');
+        }
+    }
 
     try {
         const { thumb } = await scene.createThumbnail();

@@ -31,10 +31,10 @@ export function buildSceneData(scene: SceneDefinition, imagePath: string, genera
         grid: { type: 1, size: px, distance: grid.distance, units: grid.units },
         tokenVision: true,
         initial: { x: (start.col + 0.5) * px, y: (start.row + 0.5) * px, scale: 0.6 },
-        walls: scene.walls.map(w => ({
-            c: [w.x1 * px, w.y1 * px, w.x2 * px, w.y2 * px],
-            ...WALLS[w.kind],
-        })),
+        walls: [
+            ...scene.walls.map(w => ({ c: [w.x1 * px, w.y1 * px, w.x2 * px, w.y2 * px], ...WALLS[w.kind] })),
+            ...scene.props.filter(p => p.type === 'pillar').flatMap(p => pillarWalls(p, px)),
+        ],
         lights: scene.lights.map(l => ({
             x: Math.round(l.x * px),
             y: Math.round(l.y * px),
@@ -54,19 +54,52 @@ export function buildSceneData(scene: SceneDefinition, imagePath: string, genera
     else data.background = { src: imagePath };
 
     // v12 grouped the lighting settings under `environment`.
-    if (generation >= 12) data.environment = { darknessLevel: scene.darkness, globalLight: { enabled: scene.globalLight } };
+    if (generation >= 12) data.environment = { darknessLevel: scene.darkness, globalLight: { enabled: scene.globalLight, darkness: { min: 0, max: 0.5 } } };
     else Object.assign(data, { darkness: scene.darkness, globalLight: scene.globalLight });
 
     return data;
 }
 
-/** Position and state of a token; everything else comes from its actor. */
+/**
+ * Pillars are cover: they stop movement and sight. Other furniture stays passable on purpose, so the
+ * table can climb on tables or squeeze past barrels; the layout already leaves a clear way around it.
+ */
+function pillarWalls(p: { col: number; row: number }, px: number): any[] {
+    const [a, b] = [0.2, 0.8];
+    const corners = [[a, a], [b, a], [b, b], [a, b]].map(([x, y]) => [Math.round((p.col + x) * px), Math.round((p.row + y) * px)]);
+    return corners.map((from, i) => ({ c: [...from, ...corners[(i + 1) % 4]], ...WALLS.WALL }));
+}
+
+/** Regions (v12+) that keep dark rooms dark while daylight lights the rest of the scene. */
+export function darkRegions(scene: SceneDefinition): any[] {
+    if (!scene.globalLight) return [];
+    const px = scene.grid.cellSize;
+    return scene.rooms.filter(r => r.dark).map(room => {
+        const rows = new Map<number, number[]>();
+        for (const c of room.cells) rows.set(c.row, [...(rows.get(c.row) ?? []), c.col]);
+        const shapes: any[] = [];
+        for (const [row, cols] of rows) {
+            cols.sort((a, b) => a - b);
+            for (let i = 0, start = 0; i < cols.length; i++) {
+                if (cols[i + 1] === cols[i] + 1) continue;
+                shapes.push({ type: 'rectangle', x: cols[start] * px, y: row * px, width: (i - start + 1) * px, height: px });
+                start = i + 1;
+            }
+        }
+        return {
+            name: `Darkness: ${room.name}`,
+            color: '#222233',
+            shapes,
+            behaviors: [{ name: 'Darkness', type: 'adjustDarknessLevel', system: { mode: 0, modifier: 1 } }],
+        };
+    });
+}
+
+/** Position and state of a token; its appearance and size come from its actor. */
 export function tokenPlacement(token: SceneToken, cellSize: number): any {
     return {
         x: token.col * cellSize,
         y: token.row * cellSize,
-        width: token.size,
-        height: token.size,
         hidden: token.hidden,
         disposition: DISPOSITIONS[token.disposition] ?? 0,
     };

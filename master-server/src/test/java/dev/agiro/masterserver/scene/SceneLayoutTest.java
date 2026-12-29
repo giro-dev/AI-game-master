@@ -53,6 +53,18 @@ class SceneLayoutTest {
     }
 
     @Test
+    void lightingFollowsThePlan() {
+        // Outdoor areas get light at night too, and dark rooms never do.
+        ScenePlan night = new ScenePlan("Yard", "", "outdoor", "night", "yard", List.of(
+                ScenePlans.room("yard", "large", true, "bright", List.of()),
+                ScenePlans.room("shed", "small", false, "dark", List.of())), List.of(new Connection("yard", "shed", "door")));
+        SceneDefinition scene = layout(night, 1);
+        assertFalse(scene.lights().isEmpty());
+        assertTrue(scene.props().stream().noneMatch(p -> p.roomId().equals("shed")));
+        assertEquals(List.of("shed"), scene.rooms().stream().filter(RoomArea::dark).map(RoomArea::id).toList());
+    }
+
+    @Test
     void imageMatchesTheGrid() {
         SceneDefinition scene = layout(ScenePlans.camp(), 3);
         var image = SceneRenderer.render(scene);
@@ -96,7 +108,7 @@ class SceneLayoutTest {
         assertEquals("a", plan.entranceRoomId());
         assertEquals(2, plan.rooms().size());
         assertEquals("hearth", plan.rooms().get(0).props().get(0).type());
-        assertEquals(new ScenePlan.Creature("Rat", 8, "neutral", 3, false), plan.rooms().get(1).creatures().get(0));
+        assertEquals(new ScenePlan.Creature("Rat", 8, "neutral", 4, false), plan.rooms().get(1).creatures().get(0));
         assertEquals(List.of(new Connection("a", "b", "door")), plan.connections());
         assertEquals(4, warnings.size());
         assertThrows(IllegalArgumentException.class, () -> ScenePlanNormalizer.normalize(null, warnings));

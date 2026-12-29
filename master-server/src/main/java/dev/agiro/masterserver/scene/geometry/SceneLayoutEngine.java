@@ -638,10 +638,10 @@ public final class SceneLayoutEngine {
         /** Adds torches, lamps or mushrooms until the room matches the lighting the plan asked for. */
         private void illuminate(int room) {
             Room r = rooms.get(room);
-            if (r.outdoor() || r.lighting().equals("dark")) return;
+            if (r.lighting().equals("dark") || (r.outdoor() && plan.timeOfDay().equals("day"))) return;
             int area = cellsOf(room).size();
             int wanted = r.lighting().equals("bright") ? Math.max(1, area / 40) : Math.max(1, area / 90);
-            PropType type = cave ? PropType.GLOWING_MUSHROOMS : PropType.TORCH;
+            PropType type = cave ? PropType.GLOWING_MUSHROOMS : r.outdoor() ? PropType.BRAZIER : PropType.TORCH;
             long present = props.stream().filter(p -> p.roomId().equals(r.id())
                     && PropType.parse(p.type()).orElseThrow().emitsLight()).count();
             for (long n = present; n < wanted; n++) if (place(room, type) == null) return;
@@ -798,12 +798,13 @@ public final class SceneLayoutEngine {
             List<RoomArea> areas = new ArrayList<>();
             for (int i = 0; i < rooms.size(); i++) {
                 Room r = rooms.get(i);
-                areas.add(new RoomArea(r.id(), r.name(), r.description(), r.floor(), r.outdoor(), false, cellsOf(i)));
+                areas.add(new RoomArea(r.id(), r.name(), r.description(), r.floor(), r.outdoor(), false,
+                        !r.outdoor() && r.lighting().equals("dark"), cellsOf(i)));
             }
             String corridorFloor = rooms.get(index.get(plan.entranceRoomId())).floor();
             for (int i = 0; i < corridors; i++) {
                 areas.add(new RoomArea("corridor-" + (i + 1), "Corridor " + (i + 1), "", corridorFloor,
-                        false, true, cellsOf(rooms.size() + i)));
+                        false, true, false, cellsOf(rooms.size() + i)));
             }
             double darkness = switch (plan.timeOfDay()) {
                 case "dusk" -> 0.4;

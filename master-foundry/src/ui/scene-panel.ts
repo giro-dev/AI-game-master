@@ -61,7 +61,7 @@ export class ScenePanel {
                 ...request,
                 actors: game.actors.map((a: any) => ({
                     name: a.name,
-                    size: Math.max(1, Math.ceil(Number(a.prototypeToken?.width ?? 1))),
+                    size: Math.ceil(Math.max(1, Number(a.prototypeToken?.width ?? 1), Number(a.prototypeToken?.height ?? 1))),
                 })),
             });
         });

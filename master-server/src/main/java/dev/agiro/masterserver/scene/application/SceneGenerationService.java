@@ -57,13 +57,13 @@ public class SceneGenerationService {
         return new SceneResponse(plan, seed, scene, "image/jpeg", jpeg(SceneRenderer.render(scene)), warnings);
     }
 
-    /** A creature that is an existing actor takes that actor's size, whatever the LLM guessed. */
+    /** A creature that is an existing actor reserves that actor's space, whatever the LLM guessed. */
     private static ScenePlan withKnownSizes(ScenePlan plan, List<SceneRequest.ActorRef> actors) {
         if (actors == null || actors.isEmpty()) return plan;
         Map<String, Integer> sizes = new HashMap<>();
         for (SceneRequest.ActorRef a : actors) {
             if (a.name() != null && a.size() != null) {
-                sizes.put(a.name().trim().toLowerCase(Locale.ROOT), Math.max(1, Math.min(3, a.size())));
+                sizes.put(a.name().trim().toLowerCase(Locale.ROOT), Math.max(1, Math.min(ScenePlanNormalizer.MAX_CREATURE_SIZE, a.size())));
             }
         }
         List<ScenePlan.Room> rooms = plan.rooms().stream().map(r -> new ScenePlan.Room(r.id(), r.name(), r.description(),

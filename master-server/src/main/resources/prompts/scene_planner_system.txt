@@ -23,7 +23,7 @@ Fields:
   - windows: false for cellars and windowless rooms.
   - props: 2 to 6 kinds per room, each with type and count. The type MUST be one of: {props}.
   - creatures: each with name, count, disposition (hostile, neutral or friendly), size in cells
-    (1 for human-sized, 2 for ogre-sized, 3 for dragon-sized) and hidden (true if the players must not see it).
+    (1 for human-sized, 2 for ogre-sized, 3 or 4 for dragon-sized) and hidden (true if the players must not see it).
     When an actor that already exists in the world fits, use its exact name.
 - connections: each with from, to (room ids) and type: door, locked_door, secret_door or opening.
   Every room must be reachable from the entrance. Do not leave the only way forward behind a secret door.

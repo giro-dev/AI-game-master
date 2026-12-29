@@ -15,6 +15,7 @@ import java.util.*;
 public final class ScenePlanNormalizer {
 
     public static final int MAX_ROOMS = 12;
+    public static final int MAX_CREATURE_SIZE = 4;
     private static final int MAX_CREATURES = 30;
     private static final Set<String> ENVIRONMENTS = Set.of("building", "dungeon", "cave", "outdoor");
     private static final Set<String> SIZES = Set.of("small", "medium", "large", "huge");
@@ -55,7 +56,7 @@ public final class ScenePlanNormalizer {
                 if (count == 0) break;
                 creatureBudget -= count;
                 creatures.add(new Creature(c.name().trim(), count, pick(c.disposition(), DISPOSITIONS, "neutral"),
-                        clamp(c.size(), 1, 1, 3), Boolean.TRUE.equals(c.hidden())));
+                        clamp(c.size(), 1, 1, MAX_CREATURE_SIZE), Boolean.TRUE.equals(c.hidden())));
             }
             rooms.put(id, new Room(id,
                     raw.name() == null || raw.name().isBlank() ? id : raw.name().trim(),

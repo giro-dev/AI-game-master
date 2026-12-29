@@ -31,8 +31,9 @@ public record SceneDefinition(
     public record Cell(int col, int row) {
     }
 
+    /** @param dark stays dark even when daylight fills the rest of the scene */
     public record RoomArea(String id, String name, String description, String floor,
-                           boolean outdoor, boolean corridor, List<Cell> cells) {
+                           boolean outdoor, boolean corridor, boolean dark, List<Cell> cells) {
     }
 
     public enum WallKind {
