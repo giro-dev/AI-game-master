@@ -247,15 +247,6 @@ public class SystemAwarePromptBuilder {
     // ── Reference Character Context ─────────────────────────────────────
 
     /**
-     * Build a context block showing the reference character's data structure.
-     * This is the single most impactful prompt enhancement: the AI sees a REAL
-     * character and can replicate its exact structure.
-     *
-     * @param ref      The stored reference character
-     * @param section  Which part to show: "system" (actor.system data), "items", or "all"
-     * @return prompt context block
-     */
-    /**
      * Internal Foundry fields that are irrelevant for generation and waste tokens.
      */
     private static final Set<String> INTERNAL_FIELDS = Set.of(
@@ -277,6 +268,15 @@ public class SystemAwarePromptBuilder {
         return clean;
     }
 
+    /**
+     * Build a context block showing the reference character's data structure.
+     * This is the single most impactful prompt enhancement: the AI sees a REAL
+     * character and can replicate its exact structure.
+     *
+     * @param ref      The stored reference character
+     * @param section  Which part to show: "system" (actor.system data), "items", or "all"
+     * @return prompt context block
+     */
     public String buildReferenceCharacterContext(ReferenceCharacterDto ref, String section) {
         if (ref == null) return "";
 

@@ -119,22 +119,6 @@ public class WebSocketController {
     }
 
     /**
-     * Handle audio transcription requests
-     */
-    @MessageMapping("/audio/transcribe")
-    public void handleAudioTranscription(@Payload WebSocketMessage message) {
-        log.info("Audio transcription request received: {}", message.getSessionId());
-        byte[] audioData = (byte[]) message.getPayload();
-        String transcription = transcriptionService.transcribeAudio(audioData);
-        WebSocketMessage response = WebSocketMessage.success(
-                WebSocketMessage.MessageType.TRANSCRIPTION_COMPLETED,
-                message.getSessionId(),
-                transcription
-        );
-        sendToSession(message.getSessionId(), response);
-    }
-
-    /**
      * Send a notification to a specific session
      */
     public void sendToSession(String sessionId, WebSocketMessage message) {
