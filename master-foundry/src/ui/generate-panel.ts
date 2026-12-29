@@ -313,19 +313,16 @@ export class GeneratePanel {
         const updates: any[] = [];
 
         for (const item of actor.items) {
-            for (const { map, path } of candidateMaps) {
-                const matchKey = this._fuzzyMatchItemToKey(item, Object.keys(map));
-                if (matchKey === null) continue;
+            const match = this._findSkillMatch(item, candidateMaps);
+            if (!match) continue;
 
-                const aiValue = map[matchKey];
-                const targetPath = this._resolveItemValuePath(item);
-                if (typeof aiValue === 'number') {
-                    updates.push({ _id: item.id, [targetPath]: aiValue });
-                    console.log(`[AI-GM]   Match: "${item.name}" → ${path}.${matchKey} = ${aiValue} (via ${targetPath})`);
-                } else if (typeof aiValue === 'object' && aiValue !== null && 'value' in aiValue) {
-                    updates.push({ _id: item.id, [targetPath]: aiValue.value });
-                }
-                break;
+            const aiValue = match.map[match.key];
+            const targetPath = this._resolveItemValuePath(item);
+            if (typeof aiValue === 'number') {
+                updates.push({ _id: item.id, [targetPath]: aiValue });
+                console.log(`[AI-GM]   Match: "${item.name}" → ${match.path}.${match.key} = ${aiValue} (via ${targetPath})`);
+            } else if (typeof aiValue === 'object' && aiValue !== null && 'value' in aiValue) {
+                updates.push({ _id: item.id, [targetPath]: aiValue.value });
             }
         }
 
@@ -382,15 +379,10 @@ export class GeneratePanel {
         skillMaps: Array<{ path: string; map: Record<string, any> }>,
         _aiSystemData: Record<string, any>
     ): number | null {
-        for (const { map } of skillMaps) {
-            const matchKey = this._fuzzyMatchItemToKey(item, Object.keys(map));
-            if (matchKey !== null) {
-                const val = map[matchKey];
-                if (typeof val === 'number') return val;
-                if (typeof val === 'object' && val !== null && 'value' in val && typeof val.value === 'number') return val.value;
-            }
-        }
-        return null;
+        const match = this._findSkillMatch(item, skillMaps);
+        const val = match?.map[match.key];
+        if (typeof val === 'number') return val;
+        return typeof val?.value === 'number' ? val.value : null;
     }
 
     private _alignItemsToReference(
@@ -456,7 +448,21 @@ export class GeneratePanel {
         return results;
     }
 
-    private _fuzzyMatchItemToKey(item: any, keys: string[]): string | null {
+    /** Best AI value for an item: an exact name in any map wins over a partial one. */
+    private _findSkillMatch(
+        item: any,
+        maps: Array<{ path: string; map: Record<string, any> }>
+    ): { path: string; map: Record<string, any>; key: string } | null {
+        for (const exactOnly of [true, false]) {
+            for (const { path, map } of maps) {
+                const key = this._matchItemToKey(item, Object.keys(map), exactOnly);
+                if (key !== null) return { path, map, key };
+            }
+        }
+        return null;
+    }
+
+    private _matchItemToKey(item: any, keys: string[], exactOnly: boolean): string | null {
         const norm = (s: string): string =>
             s.toLowerCase()
                 .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -465,14 +471,16 @@ export class GeneratePanel {
         const itemName = norm(item.name || '');
         const itemId = norm(item.system?.identifier || item.flags?.core?.sourceId || '');
 
-        // Pass 1: exact match only
+        // Exact match
         for (const key of keys) {
             const nk = norm(key);
             if (!nk) continue;
             if (nk === itemName || nk === itemId) return key;
         }
 
-        // Pass 2: substring match with length guards to prevent false positives
+        if (exactOnly) return null;
+
+        // Substring match with length guards to prevent false positives
         // (e.g. "Art" matching "martial_arts" or "Con" matching "constitution")
         for (const key of keys) {
             const nk = norm(key);

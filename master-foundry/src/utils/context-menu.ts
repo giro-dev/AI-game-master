@@ -38,7 +38,9 @@ export function toContextMenuEntry(entry: ActorMenuEntry, generation: number): a
 
 /** Add entries to the actor directory context menu on any supported version. */
 export function registerActorContextEntries(entries: ActorMenuEntry[]): void {
-    const extend = (_app: any, options: any[]): void => {
+    const extend = (app: any, options: any[]): void => {
+        // v13+ also fires this hook for Actor compendiums; these actions are for world actors.
+        if (app?.collection && app.collection !== game.actors) return;
         const generation = Number(game.release?.generation ?? 12);
         options.push(...entries.map(e => toContextMenuEntry(e, generation)));
     };

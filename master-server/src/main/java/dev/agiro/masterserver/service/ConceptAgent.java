@@ -147,6 +147,14 @@ public class ConceptAgent {
                 return s;
             }
         }
+        // Localized or differently-cased keys (NAME, Nom del personatge, ...)
+        for (Map.Entry<String, Object> entry : coreConcept.entrySet()) {
+            String key = entry.getKey().toLowerCase(java.util.Locale.ROOT);
+            if ((key.contains("name") || key.contains("nom"))
+                    && entry.getValue() instanceof String s && !s.isBlank()) {
+                return s;
+            }
+        }
         // Fallback: any short non-blank string
         for (Object val : coreConcept.values()) {
             if (val instanceof String s && !s.isBlank() && s.length() < 60) {

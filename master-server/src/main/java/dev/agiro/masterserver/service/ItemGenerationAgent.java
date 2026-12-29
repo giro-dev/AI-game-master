@@ -10,9 +10,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
+import dev.agiro.masterserver.util.ParallelCalls;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 /**
@@ -93,39 +94,34 @@ public class ItemGenerationAgent {
         boolean runPassA = hasReference && !requiredItemTypes.isEmpty();
         boolean runPassB = !equipmentTypes.isEmpty();
 
-        CompletableFuture<List<CreateCharacterResponse.ItemDto>> passAFuture = null;
-        CompletableFuture<List<CreateCharacterResponse.ItemDto>> passBFuture = null;
+        Future<List<CreateCharacterResponse.ItemDto>> passAFuture = null;
+        Future<List<CreateCharacterResponse.ItemDto>> passBFuture = null;
 
         if (runPassA) {
             final ReferenceCharacterDto ref = refOpt.get();
             log.info("Pass A — generating {} required CDI type(s) (async)", requiredItemTypes.size());
-            passAFuture = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return generateRequiredItems(coreConcept, request, language, ref, requiredItemTypes, profile);
-                } catch (Exception e) {
-                    log.error("Pass A failed: {}", e.getMessage(), e);
-                    return List.<CreateCharacterResponse.ItemDto>of();
-                }
-            });
+            passAFuture = ParallelCalls.submit(
+                    () -> generateRequiredItems(coreConcept, request, language, ref, requiredItemTypes, profile));
         }
 
         if (runPassB) {
             final ReferenceCharacterDto refForB = hasReference ? refOpt.get() : null;
             final String ctx = itemContext;
             log.info("Pass B — generating optional equipment for {} type(s) (async)", equipmentTypes.size());
-            passBFuture = CompletableFuture.supplyAsync(() ->
+            passBFuture = ParallelCalls.submit(() ->
                     generateEquipmentItems(coreConcept, request, language, equipmentTypes, ctx, profile, refForB)
             );
         }
 
-        // Collect results
+        // Collect results. Pass A items are mandatory, so its failure propagates;
+        // Pass B is best-effort and handles its own errors.
         if (passAFuture != null) {
-            List<CreateCharacterResponse.ItemDto> cdiItems = passAFuture.join();
+            List<CreateCharacterResponse.ItemDto> cdiItems = ParallelCalls.await(passAFuture);
             allItems.addAll(cdiItems);
             log.info("Pass A produced {} CDI items", cdiItems.size());
         }
         if (passBFuture != null) {
-            List<CreateCharacterResponse.ItemDto> equipItems = passBFuture.join();
+            List<CreateCharacterResponse.ItemDto> equipItems = ParallelCalls.await(passBFuture);
             allItems.addAll(equipItems);
             log.info("Pass B produced {} equipment items", equipItems.size());
         }

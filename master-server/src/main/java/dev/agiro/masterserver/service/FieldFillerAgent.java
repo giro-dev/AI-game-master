@@ -7,11 +7,12 @@ import dev.agiro.masterserver.dto.SystemProfileDto;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
+import dev.agiro.masterserver.util.ParallelCalls;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -100,32 +101,25 @@ public class FieldFillerAgent {
         int totalGroups = fieldGroups.size();
 
         // Launch all field groups in parallel
-        Map<String, CompletableFuture<Map<String, Object>>> futures = new java.util.LinkedHashMap<>();
-        int idx = 0;
+        Map<String, Future<Map<String, Object>>> futures = new java.util.LinkedHashMap<>();
         for (Map.Entry<String, List<CharacterBlueprintDto.FieldDto>> entry : fieldGroups.entrySet()) {
             String groupName = entry.getKey();
             List<CharacterBlueprintDto.FieldDto> fields = entry.getValue();
-            final int groupIdx = idx++;
 
             log.info("Launching parallel fill for group '{}' ({} fields)", groupName, fields.size());
-            futures.put(groupName, CompletableFuture.supplyAsync(() -> {
-                try {
-                    return fillFieldGroup(coreConcept, fields, systemContext, language, request);
-                } catch (Exception e) {
-                    log.error("Failed to fill group '{}': {}", groupName, e.getMessage(), e);
-                    return Map.<String, Object>of();
-                }
-            }));
+            futures.put(groupName, ParallelCalls.submit(
+                    () -> fillFieldGroup(coreConcept, fields, systemContext, language, request)));
         }
 
-        // Collect results as they complete, reporting progress
+        // Collect results in order, reporting progress. A failed group fails the whole
+        // generation: a character with silently missing fields must not look successful.
         int completed = 0;
-        for (Map.Entry<String, CompletableFuture<Map<String, Object>>> entry : futures.entrySet()) {
+        for (Map.Entry<String, Future<Map<String, Object>>> entry : futures.entrySet()) {
             String groupName = entry.getKey();
             if (progressCallback != null) {
                 progressCallback.accept("Filling " + groupName + "...", 40 + (40 * completed / Math.max(totalGroups, 1)));
             }
-            Map<String, Object> groupValues = entry.getValue().join();
+            Map<String, Object> groupValues = ParallelCalls.await(entry.getValue());
             allSystemData.putAll(groupValues);
             completed++;
         }
