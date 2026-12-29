@@ -313,18 +313,16 @@ export class GeneratePanel {
         const updates: any[] = [];
 
         for (const item of actor.items) {
-            for (const { map, path } of candidateMaps) {
-                const matchKey = this._fuzzyMatchItemToKey(item, Object.keys(map));
-                if (matchKey === null) continue;
+            const match = this._findSkillMatch(item, candidateMaps);
+            if (!match) continue;
 
-                const aiValue = map[matchKey];
-                if (typeof aiValue === 'number') {
-                    updates.push({ _id: item.id, 'system.value': aiValue });
-                    console.log(`[AI-GM]   Match: "${item.name}" → ${path}.${matchKey} = ${aiValue}`);
-                } else if (typeof aiValue === 'object' && aiValue !== null && 'value' in aiValue) {
-                    updates.push({ _id: item.id, 'system.value': aiValue.value });
-                }
-                break;
+            const aiValue = match.map[match.key];
+            const targetPath = this._resolveItemValuePath(item);
+            if (typeof aiValue === 'number') {
+                updates.push({ _id: item.id, [targetPath]: aiValue });
+                console.log(`[AI-GM]   Match: "${item.name}" → ${match.path}.${match.key} = ${aiValue} (via ${targetPath})`);
+            } else if (typeof aiValue === 'object' && aiValue !== null && 'value' in aiValue) {
+                updates.push({ _id: item.id, [targetPath]: aiValue.value });
             }
         }
 
@@ -381,15 +379,10 @@ export class GeneratePanel {
         skillMaps: Array<{ path: string; map: Record<string, any> }>,
         _aiSystemData: Record<string, any>
     ): number | null {
-        for (const { map } of skillMaps) {
-            const matchKey = this._fuzzyMatchItemToKey(item, Object.keys(map));
-            if (matchKey !== null) {
-                const val = map[matchKey];
-                if (typeof val === 'number') return val;
-                if (typeof val === 'object' && val !== null && 'value' in val && typeof val.value === 'number') return val.value;
-            }
-        }
-        return null;
+        const match = this._findSkillMatch(item, skillMaps);
+        const val = match?.map[match.key];
+        if (typeof val === 'number') return val;
+        return typeof val?.value === 'number' ? val.value : null;
     }
 
     private _alignItemsToReference(
@@ -455,7 +448,21 @@ export class GeneratePanel {
         return results;
     }
 
-    private _fuzzyMatchItemToKey(item: any, keys: string[]): string | null {
+    /** Best AI value for an item: an exact name in any map wins over a partial one. */
+    private _findSkillMatch(
+        item: any,
+        maps: Array<{ path: string; map: Record<string, any> }>
+    ): { path: string; map: Record<string, any>; key: string } | null {
+        for (const exactOnly of [true, false]) {
+            for (const { path, map } of maps) {
+                const key = this._matchItemToKey(item, Object.keys(map), exactOnly);
+                if (key !== null) return { path, map, key };
+            }
+        }
+        return null;
+    }
+
+    private _matchItemToKey(item: any, keys: string[], exactOnly: boolean): string | null {
         const norm = (s: string): string =>
             s.toLowerCase()
                 .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -464,15 +471,53 @@ export class GeneratePanel {
         const itemName = norm(item.name || '');
         const itemId = norm(item.system?.identifier || item.flags?.core?.sourceId || '');
 
+        // Exact match
         for (const key of keys) {
             const nk = norm(key);
             if (!nk) continue;
             if (nk === itemName || nk === itemId) return key;
-            if (itemName.includes(nk) || nk.includes(itemName)) return key;
-            if (itemId && (itemId.includes(nk) || nk.includes(itemId))) return key;
+        }
+
+        if (exactOnly) return null;
+
+        // Substring match with length guards to prevent false positives
+        // (e.g. "Art" matching "martial_arts" or "Con" matching "constitution")
+        for (const key of keys) {
+            const nk = norm(key);
+            if (!nk || nk.length < 4) continue;
+
+            const nameRatio = Math.min(nk.length, itemName.length) / Math.max(nk.length, itemName.length);
+            if (nameRatio >= 0.6 && (itemName.includes(nk) || nk.includes(itemName))) return key;
+
+            if (itemId) {
+                const idRatio = Math.min(nk.length, itemId.length) / Math.max(nk.length, itemId.length);
+                if (idRatio >= 0.6 && (itemId.includes(nk) || nk.includes(itemId))) return key;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Resolve the correct item field path for skill value syncing.
+     * Different game systems store skill values at different paths.
+     */
+    private _resolveItemValuePath(item: any): string {
+        const sys = item?.system;
+        if (!sys || typeof sys !== 'object') return 'system.value';
+
+        // CoC7: skills use adjustments.experience.value or adjustments.personal.value
+        if (sys.adjustments && typeof sys.adjustments === 'object') {
+            if (sys.adjustments.experience && typeof sys.adjustments.experience === 'object') {
+                return 'system.adjustments.experience.value';
+            }
+            if (sys.adjustments.personal && typeof sys.adjustments.personal === 'object') {
+                return 'system.adjustments.personal.value';
+            }
+        }
+
+        // Default: system.value (Hitos, many generic systems)
+        return 'system.value';
     }
 
     private _flattenStructureAware(

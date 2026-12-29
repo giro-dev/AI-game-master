@@ -15,7 +15,7 @@ cd master-server
 
 La configuració de Spring activa Docker Compose en arrencar l’aplicació (`spring.docker.compose.enabled: true`) i utilitza `docker-compose.yml` per iniciar PostgreSQL, OpenSearch, Whisper i Piper. Les imatges de veu es poden descarregar en el primer ús.
 
-La configuració llegeix aquestes variables d’entorn: `OPENAI_API_KEY` (clau d’OpenAI), `GM-PROJECT` (projecte associat a embeddings d’OpenAI) i `GOOGLE_GENAI_API_KEY` (configuració de Gemini). Consulta [Desplegament i desenvolupament](../../tecnica/desplegament-desenvolupament/) per a serveis, ports i ordres de desenvolupament.
+La configuració llegeix aquestes variables d’entorn: `OPENAI_API_KEY` (clau d’OpenAI), `OPENAI_PROJECT_ID` (projecte associat a embeddings d’OpenAI) i `GOOGLE_GENAI_API_KEY` (configuració de Gemini). Consulta [Desplegament i desenvolupament](../../tecnica/desplegament-desenvolupament/) per a serveis, ports i ordres de desenvolupament.
 
 ## Mòdul de Foundry
 

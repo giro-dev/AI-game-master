@@ -16,7 +16,7 @@ import java.util.Objects;
 
 /**
  * REST controller for book/document management.
- * Replaces the basic {@code /api/pdf/upload} endpoint with a richer lifecycle:
+ * Book ingestion lifecycle:
  * upload → async ingestion pipeline → query books per world → delete.
  */
 @Slf4j

@@ -18,7 +18,7 @@ Spring Boot arrenca automàticament els serveis definits a `master-server/docker
 
 ## Configuració i imatge
 
-La configuració principal és `master-server/src/main/resources/application.yml`. Entre les variables d’entorn referenciades hi ha `OPENAI_API_KEY`, `GM-PROJECT` i `GOOGLE_GENAI_API_KEY`. El `Dockerfile` del servidor empaqueta l’aplicació Java en una imatge basada en Temurin.
+La configuració principal és `master-server/src/main/resources/application.yml`. Entre les variables d’entorn referenciades hi ha `OPENAI_API_KEY`, `OPENAI_PROJECT_ID` i `GOOGLE_GENAI_API_KEY`. El `Dockerfile` del servidor empaqueta l’aplicació Java en una imatge basada en Temurin.
 
 ## Ordres de desenvolupament
 

@@ -6,6 +6,7 @@
  */
 
 import { GeneratePanel } from './generate-panel.js';
+import { wireSubtabs } from './panel-utils.js';
 import type { PanelContext } from './panel-utils.js';
 
 export class GenerateApplication extends Application {
@@ -55,36 +56,7 @@ export class GenerateApplication extends Application {
     activateListeners(html: any): void {
         super.activateListeners(html);
         this._panel.activateListeners(html);
-        this._wireSubtabs(html);
-    }
-
-    private _wireSubtabs(html: any): void {
-        const btnSel = '.ai-gm-subtabs .ai-gm-tab-btn, .ai-gm-subtabs .item';
-        const contents = html.find('.ai-gm-panel-body .ai-gm-subtab-content');
-
-        const activate = (subtab: string): void => {
-            html.find(btnSel).removeClass('active');
-            html.find(`${btnSel.split(',').map(s => `${s.trim()}[data-subtab="${subtab}"]`).join(',')}`).addClass('active');
-            // Use jQuery show/hide so inline styles override any CSS conflicts
-            contents.hide();
-            html.find(`.ai-gm-subtab-content[data-subtab-content="${subtab}"]`).show();
-        };
-
-        // Hide all content first so initial state is clean regardless of HTML classes
-        contents.hide();
-
-        html.find(btnSel).off('click.subtabs').on('click.subtabs', (ev: any) => {
-            ev.preventDefault();
-            const subtab = String(ev.currentTarget?.dataset?.subtab ?? '');
-            if (subtab) activate(subtab);
-        });
-
-        // Activate the tab marked active in the HTML, or the first one
-        const activeBtn = html.find(`${btnSel.split(',').map(s => `${s.trim()}.active`).join(',')}`).first();
-        const init = activeBtn.length
-            ? String(activeBtn.data('subtab'))
-            : String(html.find(btnSel).first().data('subtab') ?? '');
-        if (init) activate(init);
+        wireSubtabs(html);
     }
 }
 

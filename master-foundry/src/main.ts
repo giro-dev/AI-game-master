@@ -1,8 +1,8 @@
 /**
  * AI Game Master — Foundry VTT Module Entry Point
  *
- * Initializes services, connects WebSocket, registers the unified panel,
- * and wires up Foundry hooks. All UI lives in AIGameMasterPanel.
+ * Initializes services, connects WebSocket, creates one popup Application per
+ * feature (see src/ui/*-application.ts) and wires up Foundry hooks.
  */
 
 import { BlueprintGenerator } from './blueprints/blueprint-generator.js';
@@ -16,6 +16,7 @@ import { ConfigApplication } from './ui/config-application.js';
 import { FeaturesApplication } from './ui/features-application.js';
 import { TranscriptionApplication } from './ui/transcription-application.js';
 import { SystemSkillRegistry } from './skills/system-skill.js';
+import { registerActorContextEntries } from './utils/context-menu.js';
 import { registerSettings, getServerUrl, canUserAccessFeature } from './settings.js';
 
 /* ===================================================================== */
@@ -141,11 +142,8 @@ Hooks.on('ready', () => {
                         itemData.type = validTypes[0];
                         console.warn(`[AI-GM] Mapped invalid item type "${original}" → "${itemData.type}"`);
                     }
-                    const tmp = await Item.create(itemData, { temporary: true });
-                    if (!tmp) {
-                        console.warn(`[AI-GM] Item.create returned null for "${itemData.name}", skipping`);
-                        continue;
-                    }
+                    // In-memory only: Item.create(..., { temporary: true }) is gone in v14.
+                    const tmp = new Item.implementation(itemData);
                     const doc = await pack.importDocument(tmp);
                     created.push(doc.name);
                 }
@@ -339,26 +337,13 @@ Hooks.on('createChatMessage', (message: any) => {
 /*  Actor context menu                                                    */
 /* ===================================================================== */
 
-Hooks.on('getActorDirectoryEntryContext', (_appOrHtml: any, options: any[]) => {
-
-    // Helper to extract documentId from either jQuery (v11/v12) or HTMLElement (v13+/v14)
-    const getDocId = (li: any): string | null => {
-        if (typeof li.data === 'function') return li.data('documentId');          // jQuery
-        if (li instanceof HTMLElement) return li.dataset.documentId ?? null;       // v14 HTMLElement
-        return null;
-    };
-
+registerActorContextEntries([
     // ── Use as AI Reference Character ──
-    options.push({
-        name: 'AI: Use as Reference Character',
+    {
+        label: 'AI: Use as Reference Character',
         icon: '<i class="fas fa-user-check"></i>',
-        condition: (li: any) => {
-            const actor = game.actors.get(getDocId(li));
-            return actor && game.user.isGM;
-        },
-        callback: async (li: any) => {
-            const actor = game.actors.get(getDocId(li));
-            if (!actor) return;
+        visible: () => game.user.isGM,
+        onClick: async (actor: any) => {
 
             try {
                 ui.notifications?.info(`Capturing reference character "${actor.name}"…`);
@@ -391,19 +376,14 @@ Hooks.on('getActorDirectoryEntryContext', (_appOrHtml: any, options: any[]) => {
                 ui.notifications?.error(`Failed to store reference character: ${e.message}`);
             }
         }
-    });
+    },
 
     // ── Explain Character ──
-    options.push({
-        name: 'AI: Explain Character',
+    {
+        label: 'AI: Explain Character',
         icon: '<i class="fas fa-book-open"></i>',
-        condition: (li: any) => {
-            const actor = game.actors.get(getDocId(li));
-            return actor && game.user.isGM;
-        },
-        callback: async (li: any) => {
-            const actor = game.actors.get(getDocId(li));
-            if (!actor) return;
+        visible: () => game.user.isGM,
+        onClick: async (actor: any) => {
             try {
                 const res = await fetch(`${getServerUrl()}/gm/character/explain`, {
                     method: 'POST',
@@ -426,5 +406,5 @@ Hooks.on('getActorDirectoryEntryContext', (_appOrHtml: any, options: any[]) => {
                 ui.notifications.error(`Explain failed: ${e.message}`);
             }
         }
-    });
-});
+    },
+]);

@@ -25,7 +25,6 @@
   "languages": [],
   "socket": false,
   "templates": [
-    "templates/ai-game-master-panel.hbs",
     "templates/generate-panel.hbs",
     "templates/session-panel.hbs",
     "templates/library-panel.hbs",

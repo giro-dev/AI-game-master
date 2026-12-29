@@ -30,7 +30,6 @@ weight: 30
 | `GET` | `/api/books/{worldId}` | `BookController` | Llista fonts de coneixement d’un món. |
 | `GET` | `/api/books/status/{bookId}` | `BookController` | Consulta l’estat d’una font. |
 | `DELETE` | `/api/books/{bookId}` | `BookController` | Elimina el registre de la font; no elimina els fragments de l’índex actualment. |
-| `POST` | `/api/pdf/upload` | `PdfUploadController` | Endpoint antic de càrrega PDF. |
 | `POST` | `/api/system-profile/snapshot` | `SystemProfileController` | Envia una captura de sistema de Foundry. |
 | `GET` | `/api/system-profile/{systemId}` | `SystemProfileController` | Recupera un perfil de sistema. |
 | `POST` | `/api/system-profile/{systemId}/rebuild` | `SystemProfileController` | Reconstrueix/enriqueix un perfil existent. |
@@ -46,7 +45,6 @@ L’endpoint és `/ws`, amb SockJS i una segona entrada WebSocket nativa. El bro
 | Enviament | `/app/ping` | Ping; resposta a `/topic/pong`. |
 | Enviament | `/app/game-event` | Rep i difon un event a `/topic/game-events`. |
 | Enviament | `/app/item/generate` | Genera objectes; resposta a `/queue/item-{id}`. |
-| Enviament | `/app/audio/transcribe` | Transcriu un payload d’àudio; resposta a `/queue/{id}`. |
 | Enviament | `/app/adventure/transcription` | Envia text transcrit o àudio base64 al director. |
 | Enviament | `/app/adventure/confirm` | Respon a una petició de confirmació. |
 | Subscripció | `/topic/pong`, `/topic/game-events` | Ping i events globals de Foundry. |
