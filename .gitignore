@@ -1,0 +1,16 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Node
+node_modules/
+
+# Entorn local
+.env
+.env.*
+!.env.example
+
+# SO
+.DS_Store
+Thumbs.db
