@@ -17,4 +17,5 @@ La secció tècnica recorre el backend Spring Boot i el mòdul Foundry TypeScrip
 - [Àudio](audio/) — STT, TTS i emmagatzematge.
 - [Frontend](frontend/) — estructura i procés d’inicialització.
 - [Generació d’escenes](generacio-escenes/) — Scene Studio, model canònic, agents, validació i importació a Foundry.
+- [Paquets de món](paquets-mon/) — Aspecte i catàleg de les escenes per a cada món de joc.
 - [Desplegament i desenvolupament](desplegament-desenvolupament/) — serveis, ordres i execució local.

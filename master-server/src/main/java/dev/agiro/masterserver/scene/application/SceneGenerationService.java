@@ -4,6 +4,8 @@ import dev.agiro.masterserver.scene.domain.SceneDefinition;
 import dev.agiro.masterserver.scene.domain.ScenePlan;
 import dev.agiro.masterserver.scene.geometry.SceneLayoutEngine;
 import dev.agiro.masterserver.scene.geometry.ScenePlanNormalizer;
+import dev.agiro.masterserver.scene.pack.ScenePack;
+import dev.agiro.masterserver.scene.pack.ScenePackRepository;
 import dev.agiro.masterserver.scene.render.SceneRenderer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +35,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class SceneGenerationService {
 
     private final ScenePlannerAgent planner;
+    private final ScenePackRepository packs;
 
     @Value("${game-master.chat.default-language:catalan}")
     private String defaultLanguage;
@@ -42,19 +45,20 @@ public class SceneGenerationService {
         if (replan && (request.prompt() == null || request.prompt().isBlank())) {
             throw new IllegalArgumentException("A scene description is required");
         }
+        ScenePack pack = packs.resolve(request.packId(), request.systemId());
         String language = request.language() == null || request.language().isBlank() ? defaultLanguage : request.language();
         ScenePlan raw = replan
-                ? planner.plan(request.prompt(), language, request.systemId(), request.actors())
+                ? planner.plan(request.prompt(), language, request.systemId(), pack, request.actors())
                 : request.plan();
 
         List<String> warnings = new ArrayList<>();
-        ScenePlan plan = withKnownSizes(ScenePlanNormalizer.normalize(raw, warnings), request.actors());
+        ScenePlan plan = withKnownSizes(ScenePlanNormalizer.normalize(raw, pack, warnings), request.actors());
         // Within JavaScript's safe integers, because the client sends it back.
         long seed = request.seed() != null ? request.seed() : ThreadLocalRandom.current().nextLong(1L << 40);
-        SceneDefinition scene = SceneLayoutEngine.layout(plan, seed, warnings);
-        log.info("Scene '{}' laid out: {}x{} cells, {} walls, {} tokens, {} warnings", scene.name(),
+        SceneDefinition scene = SceneLayoutEngine.layout(plan, pack, seed, warnings);
+        log.info("Scene '{}' ({}) laid out: {}x{} cells, {} walls, {} tokens, {} warnings", scene.name(), pack.id(),
                 scene.grid().columns(), scene.grid().rows(), scene.walls().size(), scene.tokens().size(), warnings.size());
-        return new SceneResponse(plan, seed, scene, "image/jpeg", jpeg(SceneRenderer.render(scene)), warnings);
+        return new SceneResponse(SceneResponse.PackInfo.of(pack), plan, seed, scene, "image/jpeg", jpeg(SceneRenderer.render(scene, pack)), warnings);
     }
 
     /** A creature that is an existing actor reserves that actor's space, whatever the LLM guessed. */

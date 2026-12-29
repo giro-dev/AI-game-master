@@ -57,6 +57,9 @@ spring:
       max-request-size: 50MB
 
 game-master:
+  scenes:
+    # Folder with your own world packs (one subfolder per pack, with its pack.yml). Optional.
+    packs-dir: ${SCENE_PACKS_DIR:}
   chat:
     default-language: catalan
     default-model: gpt-4.1-mini

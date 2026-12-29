@@ -1,8 +1,8 @@
 package dev.agiro.masterserver.scene.application;
 
 import dev.agiro.masterserver.scene.domain.ScenePlan;
-import dev.agiro.masterserver.scene.geometry.PropType;
 import dev.agiro.masterserver.scene.geometry.ScenePlanNormalizer;
+import dev.agiro.masterserver.scene.pack.ScenePack;
 import dev.agiro.masterserver.service.ModelRoutingService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,7 +30,7 @@ public class ScenePlannerAgent {
         this.modelRoutingService = modelRoutingService;
     }
 
-    public ScenePlan plan(String brief, String language, String systemId, List<SceneRequest.ActorRef> actors) {
+    public ScenePlan plan(String brief, String language, String systemId, ScenePack pack, List<SceneRequest.ActorRef> actors) {
         StringBuilder user = new StringBuilder("Scene brief:\n").append(brief.trim()).append("\n");
         if (systemId != null && !systemId.isBlank()) user.append("\nGame system: ").append(systemId).append("\n");
         if (actors != null && !actors.isEmpty()) {
@@ -41,7 +41,9 @@ public class ScenePlannerAgent {
         }
         return modelRoutingService.timed(OPERATION, null, () -> chatClient.prompt()
                 .system(s -> s.text(systemPrompt)
-                        .param("props", PropType.vocabulary())
+                        .param("setting", pack.setting())
+                        .param("floors", pack.floorVocabulary())
+                        .param("props", pack.propVocabulary())
                         .param("maxRooms", ScenePlanNormalizer.MAX_ROOMS)
                         .param("language", language))
                 .user(u -> u.text("{brief}").param("brief", user.toString()))

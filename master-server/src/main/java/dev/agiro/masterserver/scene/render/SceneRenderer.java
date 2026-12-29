@@ -2,7 +2,9 @@ package dev.agiro.masterserver.scene.render;
 
 import dev.agiro.masterserver.scene.domain.SceneDefinition;
 import dev.agiro.masterserver.scene.domain.SceneDefinition.*;
-import dev.agiro.masterserver.scene.geometry.PropType;
+import dev.agiro.masterserver.scene.pack.PropSpec;
+import dev.agiro.masterserver.scene.pack.ScenePack;
+import dev.agiro.masterserver.scene.pack.ScenePack.*;
 
 import java.awt.*;
 import java.awt.geom.*;
@@ -19,21 +21,25 @@ public final class SceneRenderer {
     private static final Color ROCK = new Color(0x1d1b20);
 
     private final SceneDefinition scene;
+    private final ScenePack pack;
+    private final Map<String, BufferedImage> shadows = new HashMap<>();
     private final int s;
     private final BufferedImage image;
     private final Graphics2D g;
 
-    private SceneRenderer(SceneDefinition scene) {
+    private SceneRenderer(SceneDefinition scene, ScenePack pack) {
         this.scene = scene;
+        this.pack = pack;
         this.s = scene.grid().cellSize();
         this.image = new BufferedImage(scene.grid().columns() * s, scene.grid().rows() * s, BufferedImage.TYPE_INT_RGB);
         this.g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
     }
 
-    public static BufferedImage render(SceneDefinition scene) {
-        SceneRenderer r = new SceneRenderer(scene);
+    public static BufferedImage render(SceneDefinition scene, ScenePack pack) {
+        SceneRenderer r = new SceneRenderer(scene, pack);
         try {
             r.ground();
             r.scene.rooms().stream().filter(RoomArea::outdoor).forEach(r::floor);
@@ -46,6 +52,7 @@ public final class SceneRenderer {
             r.g.dispose();
         }
         r.grain();
+        if (!pack.ambient().neutral()) r.grade(pack.ambient());
         return r.image;
     }
 
@@ -59,7 +66,7 @@ public final class SceneRenderer {
             g.fill(all);
             speckle(all, new Color(255, 255, 255, 9), 1.2, 0.35);
         } else {
-            surface(all, "grass");
+            surface(all, pack.ground());
         }
     }
 
@@ -69,7 +76,7 @@ public final class SceneRenderer {
         Shape shape = area;
         if (room.outdoor()) {
             // Soft, irregular edge: an outdoor area has no wall to end at.
-            if (room.floor().equals("grass")) return;
+            if (room.floor().equals(pack.ground())) return;
             shape = new BasicStroke(s * 0.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(area);
             Area soft = new Area(area);
             soft.add(new Area(shape));
@@ -82,29 +89,36 @@ public final class SceneRenderer {
     }
 
     private void surface(Rectangle b, String floor) {
-        switch (floor) {
-            case "wood" -> planks(b);
-            case "stone" -> tiles(b, new Color(0x77747a), s, 0.10);
-            case "marble" -> tiles(b, new Color(0xc9c5bd), s * 2, 0.06);
-            case "grass" -> {
+        FloorStyle style = pack.floors().get(floor);
+        if (style.texture() != null) {
+            double size = style.cells() * s;
+            g.setPaint(new TexturePaint(pack.image(style.texture()), new Rectangle2D.Double(0, 0, size, size)));
+            g.fill(b);
+            return;
+        }
+        switch (style.draw()) {
+            case WOOD -> planks(b);
+            case STONE -> tiles(b, new Color(0x77747a), s, 0.10);
+            case MARBLE -> tiles(b, new Color(0xc9c5bd), s * 2, 0.06);
+            case GRASS -> {
                 fill(b, new Color(0x55703c));
                 speckle(b, new Color(0x3f, 0x5a, 0x2c, 90), 5, 0.16);
                 speckle(b, new Color(0x86, 0xa0, 0x55, 70), 1.5, 0.07);
             }
-            case "sand" -> {
+            case SAND -> {
                 fill(b, new Color(0xc9ad78));
                 speckle(b, new Color(0x9c, 0x80, 0x50, 60), 3, 0.08);
             }
-            case "snow" -> {
+            case SNOW -> {
                 fill(b, new Color(0xdfe6ea));
                 speckle(b, new Color(0xa9, 0xbb, 0xc6, 60), 2, 0.18);
             }
-            case "cave" -> {
+            case CAVE -> {
                 fill(b, new Color(0x5d554d));
                 speckle(b, new Color(0x3c, 0x36, 0x31, 90), 3, 0.13);
                 speckle(b, new Color(0x8b, 0x80, 0x73, 60), 2, 0.07);
             }
-            default -> {
+            case DIRT -> {
                 fill(b, new Color(0x7d6243));
                 speckle(b, new Color(0x55, 0x40, 0x29, 80), 3, 0.09);
                 speckle(b, new Color(0xa5, 0x86, 0x5f, 60), 2, 0.05);
@@ -192,11 +206,14 @@ public final class SceneRenderer {
     }
 
     private void walls() {
-        boolean cave = scene.environment().equals("cave");
-        boolean building = scene.environment().equals("building") || scene.environment().equals("outdoor");
-        Color base = cave ? new Color(0x35302c) : building ? new Color(0x4d3a2a) : new Color(0x4b484e);
-        float width = s * (cave ? 0.26f : 0.2f);
-        int cap = cave ? BasicStroke.CAP_ROUND : BasicStroke.CAP_SQUARE;
+        WallStyle style = pack.wall(scene.environment());
+        if (!style.pieces().isEmpty()) {
+            wallPieces(style.pieces());
+            return;
+        }
+        Color base = style.color();
+        float width = (float) (s * style.width());
+        int cap = style.round() ? BasicStroke.CAP_ROUND : BasicStroke.CAP_SQUARE;
         // A square cap would cover part of the door next to it, so walls end flat beside doors.
         strokeWalls(new Color(0x15, 0x11, 0x0e), width * 1.3f, cap);
         strokeWalls(base, width, cap);
@@ -205,6 +222,61 @@ public final class SceneRenderer {
             if (w.kind() == WallKind.WINDOW) window(w);
             if (w.kind() == WallKind.DOOR || w.kind() == WallKind.LOCKED_DOOR) door(w);
         }
+    }
+
+    /**
+     * Assembles walls from one-cell images centred on the grid lines: a straight piece per cell and,
+     * where lines meet, an end, corner, tee or cross. Pieces are drawn lying along the horizontal,
+     * with the open arms of a joint to the right, then down, then left.
+     */
+    private void wallPieces(Map<String, String> pieces) {
+        // Bits: 1 right, 2 down, 4 left, 8 up.
+        Map<Point, Integer> joints = new LinkedHashMap<>();
+        for (Wall w : scene.walls()) {
+            boolean horizontal = w.y1() == w.y2();
+            String piece = switch (w.kind()) {
+                case WINDOW -> "window";
+                case DOOR -> "door";
+                case LOCKED_DOOR -> "locked_door";
+                default -> "straight";
+            };
+            int length = horizontal ? w.x2() - w.x1() : w.y2() - w.y1();
+            for (int i = 0; i < length; i++) {
+                double x = horizontal ? w.x1() + i + 0.5 : w.x1();
+                double y = horizontal ? w.y1() : w.y1() + i + 0.5;
+                piece(pieces.get(piece), x, y, horizontal ? 0 : 1);
+                if (!piece.equals("straight")) continue;
+                joints.merge(horizontal ? new Point(w.x1() + i, w.y1()) : new Point(w.x1(), w.y1() + i), horizontal ? 1 : 2, (m, n) -> m | n);
+                joints.merge(horizontal ? new Point(w.x1() + i + 1, w.y1()) : new Point(w.x1(), w.y1() + i + 1), horizontal ? 4 : 8, (m, n) -> m | n);
+            }
+        }
+        joints.forEach((at, arms) -> {
+            String piece = switch (Integer.bitCount(arms)) {
+                case 1 -> "end";
+                case 2 -> arms == 5 || arms == 10 ? null : "corner";
+                case 3 -> "tee";
+                default -> "cross";
+            };
+            if (piece == null) return;
+            int pattern = switch (piece) {
+                case "end" -> 1;
+                case "corner" -> 3;
+                case "tee" -> 7;
+                default -> 15;
+            };
+            int turns = 0;
+            while ((pattern << turns | pattern >> 4 - turns & 15) % 16 != arms) turns++;
+            piece(pieces.get(piece), at.x, at.y, turns);
+        });
+    }
+
+    private void piece(String reference, double x, double y, int quarterTurns) {
+        AffineTransform t = AffineTransform.getTranslateInstance(x * s, y * s);
+        t.quadrantRotate(quarterTurns);
+        t.translate(-s / 2.0, -s / 2.0);
+        BufferedImage piece = pack.image(reference);
+        t.scale((double) s / piece.getWidth(), (double) s / piece.getHeight());
+        g.drawImage(piece, t, null);
     }
 
     private void strokeWalls(Color c, float width, int cap) {
@@ -253,19 +325,31 @@ public final class SceneRenderer {
 
     /** Draws in a local space where the back of the prop is up and one unit is one cell. */
     private void prop(PlacedProp p) {
-        PropType type = PropType.parse(p.type()).orElseThrow();
+        PropSpec type = pack.require(p.type());
         AffineTransform saved = g.getTransform();
         g.translate((p.col() + p.width() / 2.0) * s, (p.row() + p.height() / 2.0) * s);
         g.rotate(Math.toRadians(p.rotation()));
         g.scale(s, s);
-        double w = type.width;
-        double d = type.depth;
+        double w = type.width();
+        double d = type.depth();
         g.translate(-w / 2, -d / 2);
         Random r = new Random(p.col() * 341L + p.row() * 7L);
+        if (!type.images().isEmpty()) {
+            String reference = type.images().get(Math.floorMod(p.col() * 31 + p.row() * 17, type.images().size()));
+            if (type.blocking()) {
+                // The shadow falls the same way whatever side the prop faces.
+                double a = Math.toRadians(-p.rotation());
+                stamp(shadows.computeIfAbsent(reference, k -> silhouette(pack.image(k))), w, d,
+                        0.05 * Math.cos(a) - 0.06 * Math.sin(a), 0.05 * Math.sin(a) + 0.06 * Math.cos(a));
+            }
+            stamp(pack.image(reference), w, d, 0, 0);
+            g.setTransform(saved);
+            return;
+        }
         Color oak = new Color(0x7b4f2b);
         Color dark = new Color(0x4a2e18);
         Color stone = new Color(0x9a979c);
-        switch (type) {
+        switch (type.draw()) {
             case TABLE -> {
                 for (double[] c : new double[][]{{0.5, 0.22}, {1.5, 0.22}, {0.5, 1.78}, {1.5, 1.78}}) disc(c[0], c[1], 0.17, dark);
                 box(0.25, 0.4, 1.5, 1.2, oak, 0.12);
@@ -504,6 +588,22 @@ public final class SceneRenderer {
         g.setTransform(saved);
     }
 
+    private void stamp(BufferedImage image, double w, double d, double dx, double dy) {
+        AffineTransform t = AffineTransform.getTranslateInstance(dx, dy);
+        t.scale(w / image.getWidth(), d / image.getHeight());
+        g.drawImage(image, t, null);
+    }
+
+    private static BufferedImage silhouette(BufferedImage image) {
+        BufferedImage shadow = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                shadow.setRGB(x, y, (int) ((image.getRGB(x, y) >>> 24) * 0.38) << 24);
+            }
+        }
+        return shadow;
+    }
+
     private void shadow(Shape shape) {
         AffineTransform t = g.getTransform();
         g.translate(0.05, 0.06);
@@ -609,6 +709,24 @@ public final class SceneRenderer {
             double k = 0.88 + (top * (1 - ty) + bottom * ty) * 0.2 + ((state >>> 16 & 0xff) / 255.0 - 0.5) * 0.07;
             int p = px[i];
             px[i] = channel(p >> 16, k) << 16 | channel(p >> 8, k) << 8 | channel(p, k);
+        }
+    }
+
+    private void grade(Ambient a) {
+        int[] px = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        double[] tint = {a.tint().getRed() / 255.0, a.tint().getGreen() / 255.0, a.tint().getBlue() / 255.0};
+        for (int i = 0; i < px.length; i++) {
+            int p = px[i];
+            double grey = 0.3 * (p >> 16 & 0xff) + 0.59 * (p >> 8 & 0xff) + 0.11 * (p & 0xff);
+            int result = 0;
+            for (int c = 0; c < 3; c++) {
+                double v = p >> 16 - 8 * c & 0xff;
+                v = grey + (v - grey) * a.saturation();
+                v = 128 + (v - 128) * a.contrast();
+                v = v * (1 - a.tintStrength()) + v * tint[c] * a.tintStrength();
+                result = result << 8 | (int) Math.max(0, Math.min(255, v));
+            }
+            px[i] = result;
         }
     }
 

@@ -5,7 +5,7 @@ import { initials } from '../dist/services/token-art.js';
 
 const scene = {
     schemaVersion: '1.0', id: 'abc', name: 'Crypt', description: '', environment: 'dungeon', darkness: 0.85, globalLight: false,
-    grid: { columns: 10, rows: 8, cellSize: 100 }, rooms: [], props: [{ type: 'pillar', col: 5, row: 5 }, { type: 'table', col: 1, row: 1 }], tokens: [],
+    grid: { columns: 10, rows: 8, cellSize: 100 }, rooms: [], props: [{ type: 'pillar', cover: true, col: 5, row: 5, width: 1, height: 1 }, { type: 'table', cover: false, col: 1, row: 1, width: 2, height: 2 }], tokens: [],
     walls: ['WALL', 'WINDOW', 'DOOR', 'LOCKED_DOOR', 'SECRET_DOOR'].map((kind, i) => ({ id: `w${i}`, x1: i, y1: 2, x2: i + 1, y2: 2, kind })),
     lights: [{ id: 'l', x: 2.5, y: 3.8, bright: 4, dim: 8, color: '#ffa04d', animation: 'torch' }],
     partyStart: [{ col: 1, row: 1 }],

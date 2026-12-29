@@ -47,6 +47,7 @@ master-server/
   src/main/resources/
     application.yml  # All configuration (Spring, AI, TTS, audio, etc.)
     prompts/         # LLM prompt templates (*.txt with {placeholders})
+    scene-packs/     # Look and catalogue of each game world (pack.yml + images); no code needed
   docker-compose.yml # Infrastructure services
 
 master-foundry/
@@ -128,6 +129,7 @@ npm run watch              # Watch mode
 |---|---|
 | `OPENAI_API_KEY` | OpenAI API access |
 | `OPENAI_PROJECT_ID` | OpenAI project ID (optional; the old `GM-PROJECT` still works) |
+| `SCENE_PACKS_DIR` | Folder with the GM's own scene packs (optional) |
 | `GOOGLE_GENAI_API_KEY` | Google Gemini API access (when enabled) |
 
 ## Important Notes

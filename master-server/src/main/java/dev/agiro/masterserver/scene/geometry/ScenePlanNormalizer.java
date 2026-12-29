@@ -5,6 +5,8 @@ import dev.agiro.masterserver.scene.domain.ScenePlan.Connection;
 import dev.agiro.masterserver.scene.domain.ScenePlan.Creature;
 import dev.agiro.masterserver.scene.domain.ScenePlan.Prop;
 import dev.agiro.masterserver.scene.domain.ScenePlan.Room;
+import dev.agiro.masterserver.scene.pack.PropSpec;
+import dev.agiro.masterserver.scene.pack.ScenePack;
 
 import java.util.*;
 
@@ -19,7 +21,6 @@ public final class ScenePlanNormalizer {
     private static final int MAX_CREATURES = 30;
     private static final Set<String> ENVIRONMENTS = Set.of("building", "dungeon", "cave", "outdoor");
     private static final Set<String> SIZES = Set.of("small", "medium", "large", "huge");
-    private static final Set<String> FLOORS = Set.of("wood", "stone", "dirt", "grass", "cave", "sand", "snow", "marble");
     private static final Set<String> LIGHTING = Set.of("bright", "dim", "dark");
     private static final Set<String> TIMES = Set.of("day", "dusk", "night");
     private static final Set<String> DISPOSITIONS = Set.of("hostile", "neutral", "friendly");
@@ -28,7 +29,7 @@ public final class ScenePlanNormalizer {
     private ScenePlanNormalizer() {
     }
 
-    public static ScenePlan normalize(ScenePlan plan, List<String> warnings) {
+    public static ScenePlan normalize(ScenePlan plan, ScenePack pack, List<String> warnings) {
         if (plan == null || plan.rooms() == null || plan.rooms().stream().noneMatch(Objects::nonNull)) {
             throw new IllegalArgumentException("The scene plan has no rooms");
         }
@@ -62,11 +63,11 @@ public final class ScenePlanNormalizer {
                     raw.name() == null || raw.name().isBlank() ? id : raw.name().trim(),
                     raw.description() == null ? "" : raw.description().trim(),
                     pick(raw.size(), SIZES, "medium"),
-                    pick(raw.floor(), FLOORS, defaultFloor(environment, outdoor)),
+                    pack.floorOr(raw.floor(), environment, outdoor),
                     pick(raw.lighting(), LIGHTING, "dim"),
                     outdoor,
                     raw.windows() == null || raw.windows(),
-                    normalizeProps(raw, warnings),
+                    normalizeProps(raw, pack, warnings),
                     List.copyOf(creatures)));
         }
 
@@ -81,11 +82,11 @@ public final class ScenePlanNormalizer {
                 normalizeConnections(plan, rooms, entrance, environment, warnings));
     }
 
-    private static List<Prop> normalizeProps(Room raw, List<String> warnings) {
-        Map<PropType, Integer> counts = new LinkedHashMap<>();
+    private static List<Prop> normalizeProps(Room raw, ScenePack pack, List<String> warnings) {
+        Map<PropSpec, Integer> counts = new LinkedHashMap<>();
         for (Prop p : orEmpty(raw.props())) {
             if (p == null) continue;
-            Optional<PropType> type = PropType.parse(p.type());
+            Optional<PropSpec> type = pack.prop(p.type());
             if (type.isEmpty()) {
                 warnings.add("Unknown prop ignored: " + p.type());
                 continue;
@@ -134,15 +135,6 @@ public final class ScenePlanNormalizer {
             }
         }
         return seen;
-    }
-
-    private static String defaultFloor(String environment, boolean outdoor) {
-        if (outdoor) return "grass";
-        return switch (environment) {
-            case "cave" -> "cave";
-            case "dungeon" -> "stone";
-            default -> "wood";
-        };
     }
 
     private static String pick(String raw, Set<String> allowed, String fallback) {

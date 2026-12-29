@@ -28,7 +28,7 @@ export class SceneApplication extends Application {
         });
     }
 
-    getData(_options: any = {}): any {
+    async getData(_options: any = {}): Promise<any> {
         return this._panel.getData();
     }
 

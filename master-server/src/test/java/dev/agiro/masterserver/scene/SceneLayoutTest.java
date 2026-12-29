@@ -7,6 +7,7 @@ import dev.agiro.masterserver.scene.domain.ScenePlan.Connection;
 import dev.agiro.masterserver.scene.geometry.SceneLayoutEngine;
 import dev.agiro.masterserver.scene.geometry.ScenePlanNormalizer;
 import dev.agiro.masterserver.scene.geometry.SceneValidator;
+import dev.agiro.masterserver.scene.pack.ScenePack;
 import dev.agiro.masterserver.scene.render.SceneRenderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,13 +21,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SceneLayoutTest {
 
+    private static final ScenePack FANTASY = ScenePlans.pack("fantasy");
+
     static Stream<ScenePlan> plans() {
         return Stream.of(ScenePlans.tavern(), ScenePlans.crypt("dungeon"), ScenePlans.crypt("cave"), ScenePlans.camp());
     }
 
     private static SceneDefinition layout(ScenePlan plan, long seed) {
         List<String> warnings = new ArrayList<>();
-        return SceneLayoutEngine.layout(ScenePlanNormalizer.normalize(plan, warnings), seed, warnings);
+        return SceneLayoutEngine.layout(ScenePlanNormalizer.normalize(plan, FANTASY, warnings), FANTASY, seed, warnings);
     }
 
     @ParameterizedTest
@@ -67,7 +70,7 @@ class SceneLayoutTest {
     @Test
     void imageMatchesTheGrid() {
         SceneDefinition scene = layout(ScenePlans.camp(), 3);
-        var image = SceneRenderer.render(scene);
+        var image = SceneRenderer.render(scene, FANTASY);
         assertEquals(scene.grid().columns() * scene.grid().cellSize(), image.getWidth());
         assertEquals(scene.grid().rows() * scene.grid().cellSize(), image.getHeight());
     }
@@ -102,7 +105,7 @@ class SceneLayoutTest {
                         List.of(new ScenePlan.Creature("Rat", 99, "angry", 9, null)))),
                 List.of(new Connection("a", "missing", "door"), new Connection("a", "a", "door")));
         List<String> warnings = new ArrayList<>();
-        ScenePlan plan = ScenePlanNormalizer.normalize(messy, warnings);
+        ScenePlan plan = ScenePlanNormalizer.normalize(messy, FANTASY, warnings);
 
         assertEquals("building", plan.environment());
         assertEquals("a", plan.entranceRoomId());
@@ -111,6 +114,6 @@ class SceneLayoutTest {
         assertEquals(new ScenePlan.Creature("Rat", 8, "neutral", 4, false), plan.rooms().get(1).creatures().get(0));
         assertEquals(List.of(new Connection("a", "b", "door")), plan.connections());
         assertEquals(4, warnings.size());
-        assertThrows(IllegalArgumentException.class, () -> ScenePlanNormalizer.normalize(null, warnings));
+        assertThrows(IllegalArgumentException.class, () -> ScenePlanNormalizer.normalize(null, FANTASY, warnings));
     }
 }

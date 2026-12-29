@@ -52,9 +52,12 @@ public record SceneDefinition(
     public record Light(String id, double x, double y, double bright, double dim, String color, String animation) {
     }
 
-    /** @param rotation side the back of the prop faces: 0 top, 90 right, 180 bottom, 270 left */
+    /**
+     * @param rotation side the back of the prop faces: 0 top, 90 right, 180 bottom, 270 left
+     * @param cover    also blocks movement and sight in play
+     */
     public record PlacedProp(String type, String roomId, int col, int row, int width, int height,
-                             int rotation, boolean blocking) {
+                             int rotation, boolean blocking, boolean cover) {
     }
 
     public record Token(String id, String name, String roomId, int col, int row, int size,

@@ -3,12 +3,29 @@ package dev.agiro.masterserver.scene;
 import dev.agiro.masterserver.scene.domain.ScenePlan;
 import dev.agiro.masterserver.scene.domain.ScenePlan.*;
 
+import dev.agiro.masterserver.scene.pack.ScenePack;
+import dev.agiro.masterserver.scene.pack.ScenePackRepository;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 
 /** Realistic plans, one per environment. */
 final class ScenePlans {
 
     private ScenePlans() {
+    }
+
+    static ScenePackRepository packs(String externalDir) {
+        try {
+            return new ScenePackRepository(externalDir);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static ScenePack pack(String id) {
+        return packs("").resolve(id, null);
     }
 
     static Room room(String id, String size, boolean outdoor, String lighting, List<Prop> props, Creature... creatures) {

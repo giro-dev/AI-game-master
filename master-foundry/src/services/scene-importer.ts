@@ -1,6 +1,6 @@
 /** Creates the Foundry scene, its missing actors and its tokens. */
 
-import type { SceneResult, SceneToken } from '../types/scene.js';
+import type { ScenePackInfo, SceneResult, SceneToken } from '../types/scene.js';
 import { MODULE_ID } from '../settings.js';
 import { buildSceneData, darkRegions, nameKey, tokenPlacement } from './scene-data.js';
 import { drawToken } from './token-art.js';
@@ -78,7 +78,7 @@ async function populate(scene: any, result: SceneResult, newActorType: string, g
         const { name } = group[0];
         let actor = findActor(name);
         if (!actor && newActorType) {
-            actor = await createActor(group[0], newActorType);
+            actor = await createActor(group[0], newActorType, result.pack);
             outcome.createdActors.push(name);
         }
         if (!actor) {
@@ -111,9 +111,9 @@ async function populate(scene: any, result: SceneResult, newActorType: string, g
     return outcome;
 }
 
-async function createActor(token: SceneToken, type: string): Promise<any> {
-    const img = await upload(await drawToken(token.name, token.disposition), 'ai-gm/tokens',
-        `${slug(token.name)}-${token.disposition}.png`);
+async function createActor(token: SceneToken, type: string, pack: ScenePackInfo): Promise<any> {
+    const img = await upload(await drawToken(token.name, token.disposition, pack.tokens), 'ai-gm/tokens',
+        `${slug(token.name)}-${token.disposition}-${slug(pack.id)}.png`);
     const folderName = 'AI Game Master';
     const folder = game.folders.find((f: any) => f.type === 'Actor' && f.name === folderName)
         ?? await Folder.create({ name: folderName, type: 'Actor' });

@@ -4,6 +4,17 @@
     <textarea id="gm-scene-prompt" rows="4" placeholder="A roadside tavern at night. Bandits hold the innkeeper hostage and there is a hidden way in through the cellar…">{{prompt}}</textarea>
     <p class="hint">Say what the place is, what happens there and who is in it.</p>
   </div>
+  {{#if packs.length}}
+  <div class="form-group">
+    <label for="gm-scene-pack">World</label>
+    <select id="gm-scene-pack">
+      {{#each packs}}
+      <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>
+      {{/each}}
+    </select>
+    <label class="hint"><input type="checkbox" id="gm-scene-pack-default" {{#if isDefaultPack}}checked{{/if}} /> Use it for all scenes in this world</label>
+  </div>
+  {{/if}}
   <div class="form-group">
     <label for="gm-scene-actor-type">Creatures without an actor</label>
     <select id="gm-scene-actor-type">
@@ -16,7 +27,7 @@
   </div>
   <div class="btn-row">
     <button type="button" class="btn btn-primary btn-block" data-action="generate-scene"><i class="fas fa-wand-magic-sparkles"></i> Generate</button>
-    <button type="button" class="btn btn-block" data-action="relayout-scene" title="Same rooms and creatures, another floor plan"><i class="fas fa-shuffle"></i> New layout</button>
+    <button type="button" class="btn btn-block" data-action="relayout-scene" title="Same rooms and creatures, another floor plan. Also applies a change of world."><i class="fas fa-shuffle"></i> New layout</button>
     <button type="button" class="btn btn-success btn-block" data-action="import-scene"><i class="fas fa-file-import"></i> Create in Foundry</button>
   </div>
   <div class="progress-container" id="gm-scene-progress">

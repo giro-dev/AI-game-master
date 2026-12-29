@@ -1,0 +1,83 @@
+extends: base
+name: Call of Cthulhu, 1920s
+setting: >
+  New England in the 1920s. Electric light, telephones, motor cars, brick and plaster houses, speakeasies,
+  asylums, universities and lonely farms. Ordinary places where something is quietly wrong; the uncanny is
+  one detail in one room, not decoration everywhere. "dungeon" means cellars, sewers, tunnels and crypts.
+  No medieval objects, unless they are a museum piece or belong to a cult.
+systems: [CoC7]
+
+ground: cobbles
+floors:
+  parquet: { texture: floors/parquet.jpg }
+  tiles: { texture: floors/tiles.jpg }
+  carpet: { texture: floors/carpet.jpg }
+  concrete: { texture: floors/concrete.jpg }
+  cobbles: { texture: floors/cobbles.jpg }
+  asphalt: { texture: floors/asphalt.jpg }
+defaultFloors: { building: parquet, dungeon: concrete }
+
+walls:
+  building: { pieces: walls }
+
+lights: { building: wall_lamp, dungeon: oil_lantern, cave: oil_lantern, outdoor: streetlamp }
+
+props:
+  # Same furniture as any other world, with the look of the period.
+  table: { images: [props/table.png] }
+  bed: { images: [props/bed-1.png, props/bed-2.png] }
+  desk: { images: [props/desk-1.png, props/desk-2.png] }
+  bookshelf: { images: [props/bookshelf-1.png, props/bookshelf-2.png] }
+  rug: { images: [props/rug-1.png, props/rug-2.png] }
+
+  sofa: { images: [props/sofa-1.png, props/sofa-2.png], size: [2, 1], place: wall }
+  armchair: { images: [props/armchair-1.png, props/armchair-2.png], place: any }
+  card_table: { images: [props/card-table.png], size: [2, 2], place: center }
+  bar: { images: [props/bar.png], size: [4, 1], place: wall }
+  gramophone: { images: [props/gramophone.png], place: wall }
+  piano: { images: [props/piano.png], size: [2, 1], place: wall }
+  telephone: { images: [props/telephone.png], place: corner }
+  grandfather_clock: { images: [props/clock.png], place: wall }
+  filing_cabinet: { images: [props/filing-cabinet-1.png, props/filing-cabinet-2.png], place: wall }
+  safe: { images: [props/safe.png], place: corner }
+  stove: { images: [props/stove.png], place: wall }
+  icebox: { images: [props/icebox.png], place: wall }
+  sink: { images: [props/sink.png], place: wall }
+  bathtub: { images: [props/bathtub.png], size: [1, 2], place: wall }
+  toilet: { images: [props/toilet.png], place: wall }
+  car: { images: [props/car-1.png, props/car-2.png], size: [2, 4], place: any }
+  ritual_circle: { images: [props/ritual-circle.png], size: [3, 3], place: center, blocking: false, light: { bright: 1, dim: 4, color: "#ffb060", animation: torch } }
+
+  fireplace: { images: [props/fireplace.png], size: [2, 1], place: wall, light: { bright: 3, dim: 7, color: "#ff9b45", animation: torch } }
+  floor_lamp: { images: [props/floor-lamp.png], place: corner, light: { bright: 3, dim: 6, color: "#ffdca0" } }
+  wall_lamp: { images: [props/wall-lamp.png], place: wall, blocking: false, mounted: true, light: { bright: 3, dim: 7, color: "#ffdca0" } }
+  oil_lantern: { images: [props/oil-lantern.png], place: corner, blocking: false, light: { bright: 2, dim: 5, color: "#ffb65c", animation: torch } }
+  streetlamp: { images: [props/streetlamp.png], place: corner, light: { bright: 4, dim: 9, color: "#ffe6b0" } }
+
+  # Out of place here.
+  tent: ~
+
+# Also lets a scene designed for another world be drawn in this one.
+aliases:
+  couch: sofa
+  counter: bar
+  bar_counter: bar
+  poker_table: card_table
+  chair: armchair
+  hearth: fireplace
+  lamp: floor_lamp
+  torch: wall_lamp
+  brazier: floor_lamp
+  lantern: oil_lantern
+  automobile: car
+  cart: car
+  phone: telephone
+  bath: bathtub
+  clock: grandfather_clock
+  refrigerator: icebox
+  cooker: stove
+  summoning_circle: ritual_circle
+  pentagram: ritual_circle
+
+ambient: { saturation: 0.78, contrast: 1.06, tint: "#efe2c4", tintStrength: 0.6 }
+tokens: { hostile: "#8c2f2b", neutral: "#a98d4e", friendly: "#4d7463", text: "#efe6d0", font: "Georgia, serif", saturation: 12 }

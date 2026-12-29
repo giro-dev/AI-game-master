@@ -29,7 +29,7 @@ imatge surten tots de la mateixa graella, i per això no es poden contradir.
 | Plànol, mobles i tokens | `scene/geometry/SceneLayoutEngine.java` |
 | Comprovació de jugabilitat | `scene/geometry/SceneValidator.java` |
 | Imatge | `scene/render/SceneRenderer.java` |
-| Mobles disponibles | `scene/geometry/PropType.java` |
+| Aspecte i mobles de cada món | `resources/scene-packs/`, `scene/pack/` ([Paquets de món](../paquets-mon/)) |
 | Importació | `master-foundry/src/services/scene-importer.ts`, `scene-data.ts` |
 
 El validador recorre l'escena acabada des del punt d'entrada i exigeix que tot el terra sigui accessible, que les parets no

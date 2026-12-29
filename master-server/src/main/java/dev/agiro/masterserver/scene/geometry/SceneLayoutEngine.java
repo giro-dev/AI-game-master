@@ -7,6 +7,8 @@ import dev.agiro.masterserver.scene.domain.ScenePlan.Connection;
 import dev.agiro.masterserver.scene.domain.ScenePlan.Creature;
 import dev.agiro.masterserver.scene.domain.ScenePlan.Prop;
 import dev.agiro.masterserver.scene.domain.ScenePlan.Room;
+import dev.agiro.masterserver.scene.pack.PropSpec;
+import dev.agiro.masterserver.scene.pack.ScenePack;
 
 import java.util.*;
 
@@ -26,12 +28,12 @@ public final class SceneLayoutEngine {
     }
 
     /** @param plan a plan already cleaned by {@link ScenePlanNormalizer} */
-    public static SceneDefinition layout(ScenePlan plan, long seed, List<String> warnings) {
+    public static SceneDefinition layout(ScenePlan plan, ScenePack pack, long seed, List<String> warnings) {
         String lastProblem = "unknown";
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             List<String> attemptWarnings = new ArrayList<>();
             try {
-                SceneDefinition scene = new Attempt(plan, seed, attempt, attemptWarnings).run();
+                SceneDefinition scene = new Attempt(plan, pack, seed, attempt, attemptWarnings).run();
                 List<String> errors = SceneValidator.validate(scene);
                 if (errors.isEmpty()) {
                     warnings.addAll(attemptWarnings);
@@ -74,6 +76,7 @@ public final class SceneLayoutEngine {
         private static final int VOID = -1;
 
         private final ScenePlan plan;
+        private final ScenePack pack;
         private final long seed;
         private final Random rnd;
         private final List<String> warnings;
@@ -95,8 +98,9 @@ public final class SceneLayoutEngine {
         private final List<Token> tokens = new ArrayList<>();
         private List<Cell> partyStart = List.of();
 
-        Attempt(ScenePlan plan, long seed, int attempt, List<String> warnings) {
+        Attempt(ScenePlan plan, ScenePack pack, long seed, int attempt, List<String> warnings) {
             this.plan = plan;
+            this.pack = pack;
             this.seed = seed;
             this.rnd = new Random(seed * 1_000_003L + attempt);
             this.warnings = warnings;
@@ -207,8 +211,8 @@ public final class SceneLayoutEngine {
             wh[1] += rnd.nextInt(2);
             int needed = 0;
             for (Prop p : room.props()) {
-                PropType t = PropType.parse(p.type()).orElseThrow();
-                if (t.blocking) needed += p.count() * (t.width * t.depth + 2);
+                PropSpec t = pack.require(p.type());
+                if (t.blocking()) needed += p.count() * (t.width() * t.depth() + 2);
             }
             for (Creature c : room.creatures()) needed += c.count() * c.size() * c.size() * 2;
             while (wh[0] * wh[1] * 0.62 < needed && wh[0] < 22) {
@@ -496,18 +500,18 @@ public final class SceneLayoutEngine {
         }
 
         private void furnish(int room) {
-            List<PropType> wanted = new ArrayList<>();
+            List<PropSpec> wanted = new ArrayList<>();
             for (Prop p : rooms.get(room).props()) {
-                for (int n = 0; n < p.count(); n++) wanted.add(PropType.parse(p.type()).orElseThrow());
+                for (int n = 0; n < p.count(); n++) wanted.add(pack.require(p.type()));
             }
             // Big pieces first, loose decoration last.
-            wanted.sort(Comparator.comparing((PropType t) -> !t.blocking)
-                    .thenComparing(t -> -t.width * t.depth));
-            Map<PropType, Integer> missing = new EnumMap<>(PropType.class);
-            Map<PropType, List<PlacedProp>> placed = new EnumMap<>(PropType.class);
-            for (PropType type : wanted) {
+            wanted.sort(Comparator.comparing((PropSpec t) -> !t.blocking())
+                    .thenComparing(t -> -t.width() * t.depth()));
+            Map<PropSpec, Integer> missing = new LinkedHashMap<>();
+            Map<PropSpec, List<PlacedProp>> placed = new LinkedHashMap<>();
+            for (PropSpec type : wanted) {
                 List<PlacedProp> same = placed.computeIfAbsent(type, k -> new ArrayList<>());
-                PlacedProp p = type.symmetric ? mirrored(room, type, same) : null;
+                PlacedProp p = type.symmetric() ? mirrored(room, type, same) : null;
                 if (p == null) p = place(room, type);
                 if (p == null) missing.merge(type, 1, Integer::sum);
                 else same.add(p);
@@ -517,7 +521,7 @@ public final class SceneLayoutEngine {
         }
 
         /** Pillars, tombs and the like come in fours, mirrored around the centre of the room. */
-        private PlacedProp mirrored(int room, PropType type, List<PlacedProp> same) {
+        private PlacedProp mirrored(int room, PropSpec type, List<PlacedProp> same) {
             int n = same.size() % 4;
             if (n == 0) return null;
             PlacedProp from = same.get(n == 2 ? same.size() - 2 : same.size() - 1);
@@ -528,12 +532,12 @@ public final class SceneLayoutEngine {
             int y = n == 2 ? spanY - from.row() - from.height() : from.row();
             if (!fits(room, type, x, y, from.width(), from.height())) return null;
             PlacedProp p = new PlacedProp(type.key(), from.roomId(), x, y, from.width(), from.height(),
-                    from.rotation(), type.blocking);
+                    from.rotation(), type.blocking(), type.cover());
             return commit(room, type, p) ? p : null;
         }
 
-        private boolean commit(int room, PropType type, PlacedProp p) {
-            if (type.blocking) {
+        private boolean commit(int room, PropSpec type, PlacedProp p) {
+            if (type.blocking()) {
                 fill(blocked, p, true);
                 if (!stillWalkable(room)) {
                     fill(blocked, p, false);
@@ -546,7 +550,7 @@ public final class SceneLayoutEngine {
             return true;
         }
 
-        private PlacedProp place(int room, PropType type) {
+        private PlacedProp place(int room, PropSpec type) {
             record Spot(PlacedProp prop, double score) {
             }
             List<Cell> cells = cellsOf(room);
@@ -555,24 +559,24 @@ public final class SceneLayoutEngine {
             List<Spot> spots = new ArrayList<>();
             for (Cell c : cells) {
                 for (int side = 0; side < 4; side++) {
-                    int w = side % 2 == 0 ? type.width : type.depth;
-                    int h = side % 2 == 0 ? type.depth : type.width;
+                    int w = side % 2 == 0 ? type.width() : type.depth();
+                    int h = side % 2 == 0 ? type.depth() : type.width();
                     if (!fits(room, type, c.col(), c.row(), w, h)) continue;
                     int backed = wallsBehind(c.col(), c.row(), w, h, side, false);
                     int length = side % 2 == 0 ? w : h;
-                    if (type.place == PropType.Place.WALL && !rooms.get(room).outdoor()
+                    if (type.place() == PropSpec.Place.WALL && !rooms.get(room).outdoor()
                             && wallsBehind(c.col(), c.row(), w, h, side, true) < length) continue;
                     int touching = 0;
                     for (int s = 0; s < 4; s++) touching += wallsBehind(c.col(), c.row(), w, h, s, false);
                     double distance = Math.hypot(c.col() + w / 2.0 - cx, c.row() + h / 2.0 - cy);
-                    double score = rnd.nextDouble() * 2.5 + switch (type.place) {
+                    double score = rnd.nextDouble() * 2.5 + switch (type.place()) {
                         case WALL -> -backed * 0.2;
                         case CORNER -> -touching * 3.0;
                         case CENTER -> distance + touching * 1.5;
                         case ANY -> touching * 0.8 + rnd.nextDouble() * 4;
                     };
                     // Spread repeated furniture (tables, torches) instead of piling it up.
-                    if (type.place != PropType.Place.CORNER) {
+                    if (type.place() != PropSpec.Place.CORNER) {
                         for (PlacedProp o : props) {
                             if (!o.type().equals(type.key()) || !o.roomId().equals(rooms.get(room).id())) continue;
                             double d = Math.hypot(o.col() + o.width() / 2.0 - c.col() - w / 2.0,
@@ -581,7 +585,7 @@ public final class SceneLayoutEngine {
                         }
                     }
                     spots.add(new Spot(new PlacedProp(type.key(), rooms.get(room).id(), c.col(), c.row(), w, h,
-                            side * 90, type.blocking), score));
+                            side * 90, type.blocking(), type.cover()), score));
                 }
             }
             spots.sort(Comparator.comparingDouble(Spot::score));
@@ -591,11 +595,11 @@ public final class SceneLayoutEngine {
             return null;
         }
 
-        private boolean fits(int room, PropType type, int x, int y, int w, int h) {
+        private boolean fits(int room, PropSpec type, int x, int y, int w, int h) {
             for (int i = x; i < x + w; i++) {
                 for (int j = y; j < y + h; j++) {
                     if (ownerAt(i, j) != room || used[i][j]) return false;
-                    if (type.blocking && keepClear[i][j]) return false;
+                    if (type.blocking() && keepClear[i][j]) return false;
                 }
             }
             return true;
@@ -623,16 +627,16 @@ public final class SceneLayoutEngine {
             return free.size() >= cells.size() * 0.45 && isConnected(free);
         }
 
-        private void addLight(PropType type, PlacedProp p) {
+        private void addLight(PropSpec type, PlacedProp p) {
             double x = p.col() + p.width() / 2.0;
             double y = p.row() + p.height() / 2.0;
-            if (type == PropType.TORCH) {
+            if (type.mounted()) {
                 int[] side = SIDES[p.rotation() / 90];
                 x += side[0] * 0.3;
                 y += side[1] * 0.3;
             }
-            lights.add(new Light("light-" + (lights.size() + 1), x, y, type.bright, type.dim,
-                    type.lightColor, type.animation));
+            lights.add(new Light("light-" + (lights.size() + 1), x, y, type.light().bright(),
+                    type.light().dim(), type.light().color(), type.light().animation()));
         }
 
         /** Adds torches, lamps or mushrooms until the room matches the lighting the plan asked for. */
@@ -641,9 +645,9 @@ public final class SceneLayoutEngine {
             if (r.lighting().equals("dark") || (r.outdoor() && plan.timeOfDay().equals("day"))) return;
             int area = cellsOf(room).size();
             int wanted = r.lighting().equals("bright") ? Math.max(1, area / 40) : Math.max(1, area / 90);
-            PropType type = cave ? PropType.GLOWING_MUSHROOMS : r.outdoor() ? PropType.BRAZIER : PropType.TORCH;
+            PropSpec type = pack.lightFor(plan.environment(), r.outdoor());
             long present = props.stream().filter(p -> p.roomId().equals(r.id())
-                    && PropType.parse(p.type()).orElseThrow().emitsLight()).count();
+                    && pack.require(p.type()).emitsLight()).count();
             for (long n = present; n < wanted; n++) if (place(room, type) == null) return;
         }
 
@@ -815,7 +819,7 @@ public final class SceneLayoutEngine {
             long pixels = (long) cols * rows;
             int cellSize = pixels > 2400 ? 70 : 100;
             return new SceneDefinition(SceneDefinition.SCHEMA_VERSION,
-                    UUID.nameUUIDFromBytes((plan + "#" + seed).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(),
+                    UUID.nameUUIDFromBytes((plan + "#" + pack.id() + "#" + seed).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(),
                     plan.title(), plan.summary(), plan.environment(), rock ? 0.85 : darkness, daylight,
                     new Grid(cols, rows, cellSize), areas, walls(), List.copyOf(lights), List.copyOf(props),
                     List.copyOf(tokens), partyStart);

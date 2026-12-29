@@ -33,7 +33,7 @@ export function buildSceneData(scene: SceneDefinition, imagePath: string, genera
         initial: { x: (start.col + 0.5) * px, y: (start.row + 0.5) * px, scale: 0.6 },
         walls: [
             ...scene.walls.map(w => ({ c: [w.x1 * px, w.y1 * px, w.x2 * px, w.y2 * px], ...WALLS[w.kind] })),
-            ...scene.props.filter(p => p.type === 'pillar').flatMap(p => pillarWalls(p, px)),
+            ...scene.props.filter(p => p.cover).flatMap(p => coverWalls(p, px)),
         ],
         lights: scene.lights.map(l => ({
             x: Math.round(l.x * px),
@@ -61,12 +61,13 @@ export function buildSceneData(scene: SceneDefinition, imagePath: string, genera
 }
 
 /**
- * Pillars are cover: they stop movement and sight. Other furniture stays passable on purpose, so the
+ * Pillars and the like are cover: they stop movement and sight. Other furniture stays passable on purpose, so the
  * table can climb on tables or squeeze past barrels; the layout already leaves a clear way around it.
  */
-function pillarWalls(p: { col: number; row: number }, px: number): any[] {
-    const [a, b] = [0.2, 0.8];
-    const corners = [[a, a], [b, a], [b, b], [a, b]].map(([x, y]) => [Math.round((p.col + x) * px), Math.round((p.row + y) * px)]);
+function coverWalls(p: { col: number; row: number; width: number; height: number }, px: number): any[] {
+    const [left, top] = [p.col + 0.2, p.row + 0.2];
+    const [right, bottom] = [p.col + p.width - 0.2, p.row + p.height - 0.2];
+    const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(c => c.map(v => Math.round(v * px)));
     return corners.map((from, i) => ({ c: [...from, ...corners[(i + 1) % 4]], ...WALLS.WALL }));
 }
 

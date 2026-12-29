@@ -1,9 +1,9 @@
 /** ScenePanel — describe a scene, review it and import it. Nothing touches the world before the import. */
 
-import { getServerUrl } from '../settings.js';
-import { generateScene } from '../services/scene-api.js';
+import { getServerUrl, MODULE_ID } from '../settings.js';
+import { fetchScenePacks, generateScene } from '../services/scene-api.js';
 import { findActor, findImported, importScene } from '../services/scene-importer.js';
-import type { SceneDefinition, SceneRequest, SceneResult } from '../types/scene.js';
+import type { SceneDefinition, ScenePackList, SceneRequest, SceneResult } from '../types/scene.js';
 import { escapeHtml, hideProgress, showProgress, type PanelContext } from './panel-utils.js';
 
 const WALL_COLORS: Record<string, string> = {
@@ -17,15 +17,25 @@ export class ScenePanel {
     private showOverlay = true;
     private busy = false;
     private newActorType: string | null = null;
+    private packs: ScenePackList | null = null;
+    /** Empty: the world setting or, failing that, the one for the game system. */
+    private packId = '';
 
     constructor(private readonly ctx: Pick<PanelContext, 'element' | 'render'>) {}
 
-    getData(): any {
+    async getData(): Promise<any> {
+        this.packs ??= await fetchScenePacks(getServerUrl(), game.system.id).catch((e: any) => {
+            console.warn('[AI-GM ScenePanel] Could not load the world packs:', e);
+            return null;
+        });
+        const selected = this._packId();
         const types: string[] = (game.documentTypes?.Actor ?? []).filter((t: string) => t !== 'base');
         this.newActorType ??= types.includes('npc') ? 'npc' : types[0] ?? '';
         return {
             prompt: this.prompt,
             showOverlay: this.showOverlay,
+            packs: this.packs?.packs.map(p => ({ ...p, selected: p.id === selected })) ?? [],
+            isDefaultPack: !!selected && selected === this._defaultPack(),
             actorTypes: types.map(id => ({
                 id,
                 label: game.i18n?.localize(CONFIG.Actor?.typeLabels?.[id] ?? id) ?? id,
@@ -37,6 +47,13 @@ export class ScenePanel {
 
     activateListeners(html: any): void {
         html.find('#gm-scene-prompt').on('input', (ev: any) => { this.prompt = ev.target.value; });
+        html.find('#gm-scene-pack').on('change', (ev: any) => {
+            this.packId = ev.target.value;
+            html.find('#gm-scene-pack-default').prop('checked', this.packId === this._defaultPack());
+        });
+        html.find('#gm-scene-pack-default').on('change', async (ev: any) => {
+            await game.settings.set(MODULE_ID, 'scenePack', ev.target.checked ? this._packId() : '');
+        });
         html.find('#gm-scene-actor-type').on('change', (ev: any) => { this.newActorType = ev.target.value; this._draw(html); });
         html.find('#gm-scene-overlay').on('change', (ev: any) => { this.showOverlay = ev.target.checked; this._draw(html); });
         html.find('[data-action="generate-scene"]').on('click', () => this._generate(html));
@@ -45,9 +62,19 @@ export class ScenePanel {
         this._draw(html);
     }
 
+    private _defaultPack(): string {
+        const known = (id: string): boolean => !!this.packs?.packs.some(p => p.id === id);
+        const setting = String(game.settings.get(MODULE_ID, 'scenePack') ?? '');
+        return known(setting) ? setting : this.packs?.suggested ?? '';
+    }
+
+    private _packId(): string {
+        return this.packId || this._defaultPack();
+    }
+
     private async _generate(html: any): Promise<void> {
         if (!this.prompt.trim()) return ui.notifications.warn('Describe the scene first.');
-        await this._request(html, 'Designing the scene…', { prompt: this.prompt.trim(), systemId: game.system.id });
+        await this._request(html, 'Designing the scene…', { prompt: this.prompt.trim() });
     }
 
     /** Same content, different floor plan. Does not call the LLM. */
@@ -58,7 +85,9 @@ export class ScenePanel {
     private async _request(html: any, message: string, request: SceneRequest): Promise<void> {
         await this._run(html, message, async () => {
             this.result = await generateScene(getServerUrl(), {
+                systemId: game.system.id,
                 ...request,
+                packId: this._packId() || undefined,
                 actors: game.actors.map((a: any) => ({
                     name: a.name,
                     size: Math.ceil(Math.max(1, Number(a.prototypeToken?.width ?? 1), Number(a.prototypeToken?.height ?? 1))),
