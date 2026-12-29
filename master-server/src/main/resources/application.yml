@@ -30,7 +30,7 @@ spring:
       embedding:
         options:
           model: text-embedding-3-small
-        project-id: ${GM-PROJECT}
+        project-id: ${OPENAI_PROJECT_ID:${GM-PROJECT:}}
     google:
       genai:
         api-key: ${GOOGLE_GENAI_API_KEY}

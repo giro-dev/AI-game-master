@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Java 21)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: master-server
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: gamemaster
+          POSTGRES_USER: gamemaster
+          POSTGRES_PASSWORD: gamemaster
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gamemaster"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      opensearch:
+        image: opensearchproject/opensearch:2.19.1
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health"
+          --health-interval 10s --health-timeout 5s --health-retries 18
+    env:
+      # Cap test crida OpenAI; el context de Spring només necessita que hi hagi un valor.
+      OPENAI_API_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: chmod +x gradlew
+      - run: ./gradlew build --no-daemon
+      - name: Informe de tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: master-server/build/reports/tests/test
+
+  foundry:
+    name: Mòdul Foundry
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: master-foundry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: master-foundry/package-lock.json
+      - run: npm ci
+      - run: npm run build

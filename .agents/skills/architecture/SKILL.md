@@ -46,7 +46,7 @@ Player Action (Foundry VTT)
 - **ConceptAgent** — Generates character/item concepts
 
 ### Audio Services
-- **TranscriptionService** / **TranscriptionQueueService** — Whisper STT integration
+- **TranscriptionService** — Whisper STT integration
 - **TtsService** — TTS abstraction layer
 - **SpeechSynthesisService** — Coordinates TTS generation
 - **OpenAiSpeechService** — OpenAI TTS provider

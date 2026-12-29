@@ -22,7 +22,7 @@ AI-driven Game Master orchestration engine for tabletop RPGs. Integrates LLMs, R
 ### Frontend (`master-foundry/`)
 - **Language:** TypeScript (strict mode)
 - **Target:** ES2020
-- **Platform:** Foundry VTT module (v12)
+- **Platform:** Foundry VTT module (v11 to v14)
 - **Build:** `tsc` (no bundler)
 - **Dependencies:** jQuery (Foundry built-in), Foundry VTT types
 
@@ -126,7 +126,7 @@ npm run watch              # Watch mode
 | Variable | Purpose |
 |---|---|
 | `OPENAI_API_KEY` | OpenAI API access |
-| `GM-PROJECT` | OpenAI project ID |
+| `OPENAI_PROJECT_ID` | OpenAI project ID (optional; the old `GM-PROJECT` still works) |
 | `GOOGLE_GENAI_API_KEY` | Google Gemini API access (when enabled) |
 
 ## Important Notes

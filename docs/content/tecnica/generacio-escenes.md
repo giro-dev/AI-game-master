@@ -260,7 +260,7 @@ Els events STOMP s'han d'adreçar a una subscripció específica del projecte o 
 L'adaptador viu exclusivament al mòdul Foundry i és responsable de:
 
 1. Crear un `Scene` amb amplada/alçada, grid, escala i configuració de visibilitat.
-2. Assignar la imatge de fons a la ruta d'asset accessible des de Foundry.
+2. Pujar la imatge a les dades de Foundry i assignar-la com a fons, segons la versió (vegeu més avall).
 3. Convertir parets i obertures a documents de paret.
 4. Convertir llums a documents de llum ambiental.
 5. Crear sons i elements addicionals quan estiguin suportats.
@@ -268,7 +268,29 @@ L'adaptador viu exclusivament al mòdul Foundry i és responsable de:
 
 La importació ha de ser idempotent respecte del paquet aprovat: evitar duplicar una escena si l'usuari repeteix l'acció. No s'ha de sobreescriure una escena existent sense confirmació explícita.
 
-**Compatibilitat:** `module.json` declara `verified: 14`, però `package.json` encara depèn de `@league-of-foundry-developers/foundry-vtt-types ^12.331.5`. Abans d'implementar l'adaptador cal actualitzar/verificar els tipus i provar les signatures reals de Foundry 14. No s'ha de prendre la declaració del manifest com a prova que totes les API ja estan tipades o verificades.
+### Diferències entre versions de Foundry
+
+Comprovat amb els tipus `@league-of-foundry-developers/foundry-vtt-types` `14.371.0-beta` i la documentació de l'API v14. Falta provar-ho en un Foundry real.
+
+| | v12 / v13 | v14 |
+|---|---|---|
+| Imatge de fons | `Scene.background.src` | `Scene.levels[].background.src` (document `Level` incrustat) |
+| Nivell inicial | — | `Scene.initialLevel` |
+| Parets i llums | Pertanyen a l'escena | Tenen `levels`: identificadors dels nivells on s'apliquen |
+| Parets | `c: [x0, y0, x1, y1]`, enters | Igual |
+
+Conseqüències:
+
+- `FoundrySceneImporter` necessita **dues traduccions** (≤13 i ≥14) seleccionades per `game.release.generation`. Assignar `background.src` a l'escena no és el model de la v14.
+- `SceneDefinition` hauria de portar una llista de nivells des de la versió 1.0, encara que al principi només n'hi hagi un. Afegir plantes més endavant no trencarà el contracte.
+- `Scene.padding` és `0.25` per defecte i desplaça l'origen de la imatge dins del canvas. L'importador ha de fixar `padding: 0` o sumar el desplaçament a parets i llums.
+- El radi de les llums (`config.dim` i `config.bright`) es mesura en unitats de joc (peus, metres), no en píxels: cal convertir-lo amb `grid.distance / grid.size`.
+
+`package.json` encara declara els tipus `^12.331.5`. Cal actualitzar-los quan es comenci l'adaptador.
+
+### Relació amb les escenes d'aventura
+
+Ja existeix l'entitat `model.Scene` (escena *narrativa*, amb títol i text per llegir, extreta dels PDF). No és el mateix que un mapa. Per evitar confusions, el paquet nou parla de `SceneProject` i `SceneDefinition`, i un projecte pot guardar opcionalment l'identificador de l'escena narrativa: així el seu text serveix de *brief* per al mapa.
 
 ## Validació i qualitat
 
