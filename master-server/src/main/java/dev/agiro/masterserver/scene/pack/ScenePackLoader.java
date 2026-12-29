@@ -59,7 +59,15 @@ public final class ScenePackLoader {
         chain.push(id);
         Map<String, Object> own = manifest(id);
         Object parent = own.get("extends");
-        return parent == null ? own : merge(merged(parent.toString(), chain), own);
+        if (parent == null) return own;
+        Map<String, Object> inherited = new LinkedHashMap<>(merged(parent.toString(), chain));
+        // Removing a prop also removes the aliases the parent had for it.
+        Map<String, Object> aliases = new LinkedHashMap<>(map(inherited.get("aliases")));
+        map(own.get("props")).forEach((key, value) -> {
+            if (value == null) aliases.values().removeIf(key::equals);
+        });
+        inherited.put("aliases", aliases);
+        return merge(inherited, own);
     }
 
     private Map<String, Object> manifest(String id) throws IOException {
