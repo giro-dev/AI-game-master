@@ -2,11 +2,25 @@ extends: fantasy
 name: Fantasy 3D
 systems: [dnd5e, pf2e, dungeonworld, dragonbane]
 
-# Images rendered from KayKit 3D models (CC0); see README.md. What has none keeps the drawing from "fantasy".
+# Props rendered from KayKit 3D models (CC0), except trees, bushes, rocks and pillars; see README.md. What has none keeps the drawing from "fantasy".
+# Floors and walls made by tools/scene-packs/build_textures.py.
 floors:
-  wood: { texture: floors/wood.png, cells: 2 }
-  dark_wood: { texture: floors/dark_wood.png, cells: 2 }
-  stone: { texture: floors/stone.png, cells: 2 }
+  wood: { texture: floors/wood.jpg, cells: 8 }
+  dark_wood: { texture: floors/dark_wood.jpg, cells: 8 }
+  stone: { texture: floors/stone.jpg, cells: 8 }
+  marble: { texture: floors/marble.jpg, cells: 8 }
+  dirt: { texture: floors/dirt.jpg, cells: 8 }
+  cave: { texture: floors/cave.jpg, cells: 8 }
+  sand: { texture: floors/sand.jpg, cells: 8 }
+  snow: { texture: floors/snow.jpg, cells: 8 }
+  grass: { texture: floors/grass.jpg, cells: 8 }
+
+walls:
+  building: { texture: walls/timber.jpg, width: 0.24 }
+  dungeon: { texture: walls/masonry.jpg, width: 0.3 }
+  cave: { texture: walls/rock.jpg, width: 0.36, round: true }
+
+finish: { edges: 0.7, dirt: 0.6, variation: 0.4, worn: dirt }
 
 props:
   # Same objects as "fantasy", with a new look.

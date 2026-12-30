@@ -11,7 +11,7 @@ Un paquet de món defineix què hi pot haver en una escena i com es veu: mobles,
 |---|---|---|
 | `base` | — | Peces neutres. No es pot triar; serveix perquè altres l'ampliïn. |
 | `fantasy` | La resta | Fantasia medieval, dibuixada amb codi. És el paquet per defecte. |
-| `fantasy-3d` | D&D 5e, Pathfinder 2e… | Fantasia amb imatges de models 3D de KayKit: 70 objectes. |
+| `fantasy-3d` | D&D 5e, Pathfinder 2e… | Fantasia semirealista: terres i parets amb textura, vegetació pròpia i mobles de KayKit. 70 objectes. |
 | `cthulhu-1920` | `CoC7` | Anys 20, amb imatges pròpies. |
 
 ## On van
@@ -49,6 +49,7 @@ props:
 | `floors` | Terres: `texture` i `cells` (caselles que cobreix una repetició; 4 per defecte). |
 | `ground` | Terra de l'exterior. |
 | `defaultFloors`, `walls`, `lights` | Per entorn: `building`, `dungeon`, `cave`, `outdoor`. Si en falta un, es fa servir `building`. |
+| `finish` | Desgast dels terres. Vegeu [Acabat](#acabat). |
 | `ambient` | `saturation`, `contrast`, `tint`, `tintStrength`. Unifica imatges d'orígens diferents. |
 | `tokens` | Colors, lletra i saturació dels tokens automàtics. |
 
@@ -88,7 +89,26 @@ piano:
 | `door.png`, `window.png` | Porta i finestra |
 | `locked_door.png` | Porta tancada; opcional |
 
-El motor les gira. Sense `pieces`, la paret és un traç amb `color` i `width`.
+El motor les gira.
+
+Una opció més senzilla és una sola textura: `walls: { building: { texture: walls/timber.jpg, width: 0.24, cells: 8 } }`.
+La imatge és una tira horitzontal que es repeteix al llarg de la paret: `cells` caselles de llargada i tan alta com el gruix (`width`).
+El motor hi posa volum, ombra, cantonades, portes i finestres.
+
+Sense `pieces` ni `texture`, la paret és un traç amb `color` i `width`.
+
+### Acabat
+
+`finish` fa que el terra sembli usat en comptes d'enrajolat. Funciona amb qualsevol textura. Els valors van de 0 (res) a 1, i sense `finish` no canvia res.
+
+| Clau | Efecte |
+|---|---|
+| `edges` | Vores irregulars entre els terres de l'exterior |
+| `dirt` | Brutícia al peu de les parets interiors |
+| `variation` | Taques grans de llum i color, que amaguen la repetició |
+| `worn` | Terra que surt on l'exterior està trepitjat: vora els edificis i davant de les portes |
+
+Només canvia la imatge: ni parets, ni llums, ni posicions.
 
 ## Quin paquet es fa servir
 

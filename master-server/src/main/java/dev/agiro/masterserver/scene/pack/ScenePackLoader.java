@@ -25,7 +25,7 @@ public final class ScenePackLoader {
 
     public static final String MANIFEST = "pack.yml";
     private static final Set<String> KEYS = Set.of("name", "extends", "abstract", "setting", "systems", "ground", "floors",
-            "defaultFloors", "walls", "props", "aliases", "lights", "ambient", "tokens");
+            "defaultFloors", "walls", "props", "aliases", "lights", "finish", "ambient", "tokens");
     private static final List<String> WALL_PIECES = List.of("straight", "end", "corner", "tee", "cross",
             "door", "locked_door", "window");
 
@@ -97,7 +97,9 @@ public final class ScenePackLoader {
             if (floor != null) map(floor).computeIfPresent("texture", (k, f) -> id + ":" + f);
         }
         for (Object wall : map(manifest.get("walls")).values()) {
-            if (wall != null) map(wall).computeIfPresent("pieces", (k, f) -> id + ":" + f);
+            if (wall == null) continue;
+            map(wall).computeIfPresent("pieces", (k, f) -> id + ":" + f);
+            map(wall).computeIfPresent("texture", (k, f) -> id + ":" + f);
         }
     }
 
@@ -132,8 +134,10 @@ public final class ScenePackLoader {
         Map<String, WallStyle> walls = new HashMap<>();
         for (var e : map(m.get("walls")).entrySet()) {
             Map<String, Object> w = map(e.getValue());
+            String texture = text(w, "texture", null);
+            if (texture != null) images.put(texture, image(texture));
             walls.put(e.getKey(), new WallStyle(Color.decode(text(w, "color", "#4d3a2a")), number(w, "width", 0.2),
-                    Boolean.TRUE.equals(w.get("round")), pieces(text(w, "pieces", null), images)));
+                    Boolean.TRUE.equals(w.get("round")), texture, (int) number(w, "cells", 8), pieces(text(w, "pieces", null), images)));
         }
 
         Map<String, String> aliases = strings(m.get("aliases"));
@@ -149,11 +153,14 @@ public final class ScenePackLoader {
             check(required.getValue().containsKey("building"), required.getKey() + " needs at least 'building'");
         }
 
+        Map<String, Object> f = map(m.get("finish"));
+        Finish finish = new Finish(share(f, "edges"), share(f, "dirt"), share(f, "variation"), text(f, "worn", null));
+        check(finish.worn() == null || floors.containsKey(finish.worn()), "unknown worn floor '" + finish.worn() + "'");
         Map<String, Object> a = map(m.get("ambient"));
         Map<String, Object> t = map(m.get("tokens"));
         return new ScenePack(id, text(m, "name", id), text(m, "setting", ""),
                 list(m.get("systems")).stream().map(String::valueOf).toList(), ground,
-                Collections.unmodifiableMap(floors), defaultFloors, walls, Collections.unmodifiableMap(props), aliases, lights,
+                Collections.unmodifiableMap(floors), defaultFloors, walls, Collections.unmodifiableMap(props), aliases, lights, finish,
                 new Ambient(number(a, "saturation", 1), number(a, "contrast", 1),
                         Color.decode(text(a, "tint", "#ffffff")), number(a, "tintStrength", 0)),
                 new TokenStyle(text(t, "hostile", "#b3322c"), text(t, "neutral", "#c9a13b"), text(t, "friendly", "#3f8f57"),
@@ -248,6 +255,12 @@ public final class ScenePackLoader {
 
     private static double number(Map<String, Object> map, String key, double fallback) {
         return map.get(key) == null ? fallback : ((Number) map.get(key)).doubleValue();
+    }
+
+    private static double share(Map<String, Object> map, String key) {
+        double value = number(map, key, 0);
+        check(value >= 0 && value <= 1, key + " goes from 0 to 1");
+        return value;
     }
 
     private static <E extends Enum<E>> E constant(Class<E> type, Object value) {

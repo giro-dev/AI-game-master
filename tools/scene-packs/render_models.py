@@ -23,6 +23,9 @@ align  "back" puts it against the top edge, for things that stand against a wall
 recolor  {"blue": "#7a2f2f"} changes every shade of one hue: red, orange, yellow, green, cyan, blue, purple,
          or wood
 
+cut    polygons, with corners from 0 to 1, that keep the object and drop the floor tile it comes with
+floor  "shadow" leaves the shadows that fall on that tile
+
 "_all" holds a recolor for every prop.
 
 Models are named without extension. "Halloween:bench" picks the one in a folder with that word when
@@ -35,7 +38,7 @@ import sys
 
 import bpy
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from mathutils import Matrix, Vector
 
 CELL = 160
@@ -96,7 +99,23 @@ def bounds(objects):
     return [min(p[i] for p in points) for i in (0, 1)], [max(p[i] for p in points) for i in (0, 1)]
 
 
-def finish(path, recolor):
+def without_floor(image, polygons, shadow):
+    scale = 4
+    mask = Image.new('L', (image.width * scale, image.height * scale))
+    for p in polygons:
+        ImageDraw.Draw(mask).polygon([(x * mask.width, y * mask.height) for x, y in p], fill=255)
+    mask = np.asarray(mask.resize(image.size, Image.LANCZOS), float)[..., None] / 255
+    px = np.asarray(image, float)
+    under = np.zeros_like(px)
+    if shadow:
+        grey = px[..., :3].mean(-1)
+        under[..., 3] = np.clip(1 - grey / np.median(grey), 0, 1) * 255
+    alpha = px[..., 3:] * mask + under[..., 3:] * (1 - mask)
+    color = px[..., :3] * px[..., 3:] * mask / np.maximum(alpha, 1)
+    return Image.fromarray(np.clip(np.concatenate([color, alpha], -1), 0, 255).astype('uint8'), 'RGBA')
+
+
+def finish(path, recolor, cut=None, shadow=False):
     image = Image.open(path).convert('RGBA')
     if recolor:
         alpha = image.getchannel('A')
@@ -120,6 +139,8 @@ def finish(path, recolor):
         merged = Image.merge('HSV', [Image.fromarray(np.clip(c, 0, 255).astype('uint8')) for c in new]).convert('RGB')
         merged.putalpha(alpha)
         image = merged
+    if cut:
+        image = without_floor(image, cut, shadow)
     # 256 colours look the same at this size and take a third of the space.
     image.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(path, optimize=True)
 
@@ -160,7 +181,8 @@ def main(catalogue, models, output, *only):
         scene.render.resolution_y = depth * CELL
         scene.render.filepath = str(output / f'{name}.png')
         bpy.ops.render.render(write_still=True)
-        finish(output / f'{name}.png', {**common, **spec.get('recolor', {})})
+        finish(output / f'{name}.png', {**common, **spec.get('recolor', {})},
+               spec.get('cut'), spec.get('floor') == 'shadow')
         for o in objects:
             bpy.data.objects.remove(o, do_unlink=True)
 

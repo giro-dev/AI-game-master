@@ -16,20 +16,41 @@ import java.util.TreeSet;
  * @param systems       Foundry system ids that use this pack unless told otherwise
  * @param ground        floor of the open ground around buildings
  * @param defaultFloors floor per environment when the plan gives none
+ * @param finish        wear that makes floors look used instead of tiled
  * @param lights        prop that lights a room, per environment ("outdoor" for open-air rooms)
  */
 public record ScenePack(String id, String name, String setting, List<String> systems, String ground,
                         Map<String, FloorStyle> floors, Map<String, String> defaultFloors,
                         Map<String, WallStyle> walls, Map<String, PropSpec> props, Map<String, String> aliases,
-                        Map<String, String> lights, Ambient ambient, TokenStyle tokens,
+                        Map<String, String> lights, Finish finish, Ambient ambient, TokenStyle tokens,
                         Map<String, BufferedImage> images) {
 
     /** @param cells how many cells one repetition of the texture covers */
     public record FloorStyle(BuiltinFloor draw, String texture, int cells) {
     }
 
-    /** Wall pieces when there are any; otherwise a plain stroke. */
-    public record WallStyle(Color color, double width, boolean round, Map<String, String> pieces) {
+    /**
+     * Wall pieces when there are any, else a textured strip, else a plain stroke.
+     *
+     * @param width   thickness in cells
+     * @param texture strip that repeats along the wall and is as tall as the wall is thick
+     * @param cells   length in cells of one repetition of the strip
+     */
+    public record WallStyle(Color color, double width, boolean round, String texture, int cells, Map<String, String> pieces) {
+    }
+
+    /**
+     * Everything from 0 (off) to 1.
+     *
+     * @param edges     how ragged the border between open-air floors is
+     * @param dirt      grime at the foot of walls
+     * @param variation large stains that hide the repetition of the textures
+     * @param worn      floor that shows where the ground is trodden, by walls and doors; null for none
+     */
+    public record Finish(double edges, double dirt, double variation, String worn) {
+        public boolean none() {
+            return edges == 0 && dirt == 0 && variation == 0 && worn == null;
+        }
     }
 
     /** Final colour pass that ties together art from different sources. 1 and 0 mean unchanged. */

@@ -25,7 +25,8 @@ public final class SceneRenderer {
     private final Map<String, BufferedImage> shadows = new HashMap<>();
     private final int s;
     private final BufferedImage image;
-    private final Graphics2D g;
+    private Graphics2D g;
+    private Weathering weathering;
 
     private SceneRenderer(SceneDefinition scene, ScenePack pack) {
         this.scene = scene;
@@ -43,7 +44,9 @@ public final class SceneRenderer {
         try {
             r.ground();
             r.scene.rooms().stream().filter(RoomArea::outdoor).forEach(r::floor);
+            r.trodden();
             r.scene.rooms().stream().filter(a -> !a.outdoor()).forEach(r::floor);
+            if (!pack.finish().none()) r.weather();
             r.wallShade();
             r.scene.props().stream().filter(p -> !p.blocking()).forEach(r::prop);
             r.scene.props().stream().filter(PlacedProp::blocking).forEach(r::prop);
@@ -59,9 +62,8 @@ public final class SceneRenderer {
     // ── Surfaces ─────────────────────────────────────────────────────────
 
     private void ground() {
-        boolean rock = scene.environment().equals("dungeon") || scene.environment().equals("cave");
-        Rectangle all = new Rectangle(0, 0, image.getWidth(), image.getHeight());
-        if (rock) {
+        Rectangle all = all();
+        if (rock()) {
             g.setColor(ROCK);
             g.fill(all);
             speckle(all, new Color(255, 255, 255, 9), 1.2, 0.35);
@@ -76,7 +78,11 @@ public final class SceneRenderer {
         Shape shape = area;
         if (room.outdoor()) {
             // Soft, irregular edge: an outdoor area has no wall to end at.
-            if (room.floor().equals(pack.ground())) return;
+            if (room.floor().equals(pack.ground()) && !rock()) return;
+            if (pack.finish().edges() > 0) {
+                masked(room.floor(), weathering().raggedEdge(new HashSet<>(room.cells()), pack.ground(), pack.finish().edges()));
+                return;
+            }
             shape = new BasicStroke(s * 0.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(area);
             Area soft = new Area(area);
             soft.add(new Area(shape));
@@ -86,6 +92,72 @@ public final class SceneRenderer {
         g.setClip(shape);
         surface(shape.getBounds(), room.floor());
         g.setClip(old);
+    }
+
+    private Rectangle all() {
+        return new Rectangle(0, 0, image.getWidth(), image.getHeight());
+    }
+
+    private boolean rock() {
+        return scene.environment().equals("dungeon") || scene.environment().equals("cave");
+    }
+
+    private Weathering weathering() {
+        if (weathering == null) weathering = new Weathering(scene);
+        return weathering;
+    }
+
+    /** Ground worn down to earth along the outside of buildings and in front of their doors. */
+    private void trodden() {
+        String worn = pack.finish().worn();
+        if (worn == null || rock() || pack.ground().equals(worn)) return;
+        masked(worn, weathering().trodden(pack.ground()));
+    }
+
+    /** Paints a floor over the image through a mask from 0 to 1. */
+    private void masked(String floor, Weathering.Field mask) {
+        BufferedImage layer = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D map = g;
+        g = layer.createGraphics();
+        g.setRenderingHints(map.getRenderingHints());
+        surface(all(), floor);
+        g.dispose();
+        g = map;
+        int[] over = pixels(layer);
+        int[] px = pixels(image);
+        int w = image.getWidth();
+        mask.forEach(w, image.getHeight(), (i, a) -> {
+            if (a <= 0) return;
+            double k = Math.min(1, a);
+            int p = px[i];
+            int o = over[i];
+            px[i] = blend(p >> 16, o >> 16, k) << 16 | blend(p >> 8, o >> 8, k) << 8 | blend(p, o, k);
+        });
+    }
+
+    /** Before furniture, so that only surfaces get stained. */
+    private void weather() {
+        int[] px = pixels(image);
+        ScenePack.Finish f = pack.finish();
+        Weathering wear = weathering();
+        // Stains change the light and, less, the warmth.
+        wear.stains(1).forEach(image.getWidth(), image.getHeight(), (i, v) -> px[i] = tint(px[i], 1 + v * 0.34 * f.variation(), v * 0.05 * f.variation()));
+        wear.stains(2).forEach(image.getWidth(), image.getHeight(), (i, v) -> px[i] = tint(px[i], 1, v * 0.12 * f.variation()));
+        wear.grime().forEach(image.getWidth(), image.getHeight(), (i, v) -> {
+            if (v > 0) px[i] = tint(px[i], 1 - v * 0.6 * f.dirt(), v * 0.08 * f.dirt());
+        });
+    }
+
+    private static int tint(int p, double k, double warmth) {
+        return channel(p >> 16, k * (1 + warmth)) << 16 | channel(p >> 8, k) << 8 | channel(p, k * (1 - warmth));
+    }
+
+    private static int blend(int under, int over, double k) {
+        return (int) ((under & 0xff) * (1 - k) + (over & 0xff) * k);
+    }
+
+    private static int[] pixels(BufferedImage image) {
+        return ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
     }
 
     private void surface(Rectangle b, String floor) {
@@ -198,6 +270,10 @@ public final class SceneRenderer {
 
     /** Contact shadow at the foot of every wall. */
     private void wallShade() {
+        if (pack.wall(scene.environment()).texture() != null) {
+            WallPainter.shadow(g, scene, s, pack.wall(scene.environment()));
+            return;
+        }
         for (int i = 6; i >= 1; i--) {
             g.setColor(new Color(0, 0, 0, 20));
             g.setStroke(new BasicStroke(s * (0.14f + i * 0.1f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -209,6 +285,10 @@ public final class SceneRenderer {
         WallStyle style = pack.wall(scene.environment());
         if (!style.pieces().isEmpty()) {
             wallPieces(style.pieces());
+            return;
+        }
+        if (style.texture() != null) {
+            new WallPainter(g, scene, s, style, pack.image(style.texture())).paint();
             return;
         }
         Color base = style.color();
@@ -681,7 +761,7 @@ public final class SceneRenderer {
         g.setStroke(new BasicStroke((float) width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     }
 
-    private static Color shade(Color c, double amount) {
+    static Color shade(Color c, double amount) {
         double target = amount > 0 ? 255 : 0;
         double k = Math.min(1, Math.abs(amount));
         return new Color((int) (c.getRed() + (target - c.getRed()) * k), (int) (c.getGreen() + (target - c.getGreen()) * k),
@@ -691,7 +771,7 @@ public final class SceneRenderer {
     /** Large soft stains plus fine grain, so flat colours do not look like flat colours. */
     private void grain() {
         int w = image.getWidth();
-        int[] px = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        int[] px = pixels(image);
         Random r = new Random(42);
         double[][] coarse = new double[scene.grid().columns() / 2 + 3][scene.grid().rows() / 2 + 3];
         for (double[] column : coarse) for (int i = 0; i < column.length; i++) column[i] = r.nextDouble();
@@ -713,7 +793,7 @@ public final class SceneRenderer {
     }
 
     private void grade(Ambient a) {
-        int[] px = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        int[] px = pixels(image);
         double[] tint = {a.tint().getRed() / 255.0, a.tint().getGreen() / 255.0, a.tint().getBlue() / 255.0};
         for (int i = 0; i < px.length; i++) {
             int p = px[i];

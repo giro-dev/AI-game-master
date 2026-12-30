@@ -42,3 +42,8 @@ python3 tools/scene-packs/render_models.py cataleg.json models/ sortida/
 El catàleg diu quin model va a cada imatge, quantes caselles ocupa i, si cal, com es combinen (una taula amb cadires).
 Totes les imatges surten amb la mateixa llum, vistes des de dalt, amb fons transparent i a punt per al `pack.yml`.
 El paquet `fantasy-3d` està fet així: `tools/scene-packs/fantasy-3d.json` és un bon exemple de catàleg.
+
+El que no surt de cap model es genera amb codi, amb la mateixa llum:
+
+- `build_textures.py`: terres i parets, continus i de poc contrast.
+- `build_nature.py`: arbres, arbustos, roques i pilars.
