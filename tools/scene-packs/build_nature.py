@@ -189,13 +189,13 @@ def pillar(seed):
 
 # name: (cells across, how to build it)
 NATURE = {
-    'tree-1': (2, lambda: tree(1, '#2b3d1c', '#6c8340')),
-    'tree-2': (2, lambda: tree(2, '#2f3f1f', '#7c8c46', .62, 16)),
-    'tree-3': (2, lambda: pine(3, '#22331f', '#5b7347')),
+    'tree-1': (2, lambda: tree(1, '#35491f', '#8ba650')),
+    'tree-2': (2, lambda: tree(2, '#3b4d22', '#9cae58', .62, 16)),
+    'tree-3': (2, lambda: pine(3, '#2a3f26', '#759460')),
     'autumn_tree-1': (2, lambda: tree(4, '#6b3417', '#c4803a')),
     'autumn_tree-2': (2, lambda: tree(5, '#775022', '#c9a24a', .62, 15)),
-    'bush-1': (1, lambda: bush(6, '#2c3e1e', '#6f8542')),
-    'bush-2': (1, lambda: bush(7, '#33431f', '#82904d')),
+    'bush-1': (1, lambda: bush(6, '#384d22', '#93ab58')),
+    'bush-2': (1, lambda: bush(7, '#415425', '#a3b362')),
     'rock-1': (1, lambda: rocks(8, [(0, 0, .4)])),
     'rock-2': (1, lambda: rocks(9, [(-.05, .04, .38)])),
     'rock-3': (1, lambda: rocks(10, [(-.1, .08, .3), (.2, -.17, .19)])),
