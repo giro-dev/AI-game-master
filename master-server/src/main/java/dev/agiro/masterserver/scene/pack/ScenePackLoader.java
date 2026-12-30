@@ -186,7 +186,7 @@ public final class ScenePackLoader {
         }
         boolean cover = Boolean.TRUE.equals(p.get("cover"));
         return new PropSpec(key, width, depth, constant(Place.class, p.getOrDefault("place", "any")),
-                cover || !Boolean.FALSE.equals(p.get("blocking")), cover, Boolean.TRUE.equals(p.get("symmetric")),
+                cover || !Boolean.FALSE.equals(p.get("blocking")), cover, Boolean.TRUE.equals(p.get("symmetric")), !Boolean.FALSE.equals(p.get("rotates")),
                 Boolean.TRUE.equals(p.get("mounted")), light, draw, files);
     }
 

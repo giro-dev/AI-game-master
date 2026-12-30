@@ -9,11 +9,12 @@ import java.util.List;
  * @param depth     cells from back to front
  * @param cover     blocks movement and sight in Foundry (pillars, not furniture)
  * @param symmetric repeated ones are mirrored around the room
+ * @param rotates   false keeps it facing the bottom of the map (tombstones in a row)
  * @param mounted   hangs on the wall, so its light sits next to it
  * @param images    interchangeable variants; when empty, {@code draw} is used
  */
 public record PropSpec(String key, int width, int depth, Place place, boolean blocking, boolean cover,
-                       boolean symmetric, boolean mounted, LightSpec light, BuiltinProp draw, List<String> images) {
+                       boolean symmetric, boolean rotates, boolean mounted, LightSpec light, BuiltinProp draw, List<String> images) {
 
     public enum Place {WALL, CENTER, CORNER, ANY}
 

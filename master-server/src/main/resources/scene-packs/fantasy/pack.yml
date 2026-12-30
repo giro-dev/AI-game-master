@@ -2,7 +2,6 @@ extends: base
 name: Classic fantasy
 setting: >
   Medieval fantasy. Timber and stone buildings lit by fire; no electricity, engines or modern objects.
-systems: [dnd5e, pf2e, dungeonworld, dragonbane]
 
 lights: { building: torch, dungeon: torch, cave: glowing_mushrooms, outdoor: brazier }
 

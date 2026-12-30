@@ -10,7 +10,8 @@ Un paquet de món defineix què hi pot haver en una escena i com es veu: mobles,
 | Paquet | Sistemes | Contingut |
 |---|---|---|
 | `base` | — | Peces neutres. No es pot triar; serveix perquè altres l'ampliïn. |
-| `fantasy` | D&D 5e, Pathfinder 2e… | Fantasia medieval, dibuixada amb codi. És el paquet per defecte. |
+| `fantasy` | La resta | Fantasia medieval, dibuixada amb codi. És el paquet per defecte. |
+| `fantasy-3d` | D&D 5e, Pathfinder 2e… | Fantasia amb imatges de models 3D de KayKit: 70 objectes. |
 | `cthulhu-1920` | `CoC7` | Anys 20, amb imatges pròpies. |
 
 ## On van
@@ -61,6 +62,7 @@ piano:
   blocking: true       # false: s'hi pot caminar per sobre (catifes)
   cover: false         # true: a Foundry talla el pas i la visió (columnes)
   symmetric: false     # true: les repetides es col·loquen en mirall
+  rotates: true        # false: sempre mira cap avall (làpides en filera)
   light: { bright: 3, dim: 6, color: "#ffdca0", animation: torch }  # radis en caselles
 ```
 

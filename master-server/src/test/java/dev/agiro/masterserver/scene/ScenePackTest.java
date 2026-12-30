@@ -59,6 +59,7 @@ class ScenePackTest {
     void theGameSystemSuggestsThePackAndAnExplicitChoiceWins() {
         ScenePackRepository packs = ScenePlans.packs("");
         assertEquals("cthulhu-1920", packs.resolve(null, "CoC7").id());
+        assertEquals("fantasy-3d", packs.resolve(null, "dnd5e").id());
         assertEquals("fantasy", packs.resolve(null, "some-other-system").id());
         assertEquals("fantasy", packs.resolve("fantasy", "CoC7").id());
         assertThrows(IllegalArgumentException.class, () -> packs.resolve("nope", null));
@@ -92,7 +93,7 @@ class ScenePackTest {
         write("dark", "extends: fantasy\nlights: { building: table }\n");
         write("good", "extends: fantasy\n");
         List<String> ids = ScenePlans.packs(dir.toString()).all().stream().map(ScenePack::id).toList();
-        assertEquals(List.of("cthulhu-1920", "fantasy", "good"), ids);
+        assertEquals(List.of("cthulhu-1920", "fantasy", "fantasy-3d", "good"), ids);
     }
 
     @Test

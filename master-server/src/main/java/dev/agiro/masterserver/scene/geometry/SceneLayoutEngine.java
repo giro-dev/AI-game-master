@@ -558,7 +558,7 @@ public final class SceneLayoutEngine {
             double cy = cells.stream().mapToInt(Cell::row).average().orElse(0) + 0.5;
             List<Spot> spots = new ArrayList<>();
             for (Cell c : cells) {
-                for (int side = 0; side < 4; side++) {
+                for (int side = 0; side < (type.rotates() ? 4 : 1); side++) {
                     int w = side % 2 == 0 ? type.width() : type.depth();
                     int h = side % 2 == 0 ? type.depth() : type.width();
                     if (!fits(room, type, c.col(), c.row(), w, h)) continue;

@@ -14,6 +14,8 @@ La pregunta clau no és si un recurs és gratuït, sinó **si es pot redistribui
 |---|---|---|---|
 | [KayKit Dungeon Remastered](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0) | 200+ peces de masmorra i taverna | 3D | Dibuix animat |
 | [KayKit Furniture Bits](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0) | 50+ mobles moderns | 3D | Dibuix animat |
+| KayKit [Restaurant](https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0), [Halloween](https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0), [Medieval Hexagon](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0), [City Builder](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) | Cuina, cementiri, exterior medieval i ciutat moderna | 3D | Dibuix animat |
+| KayKit [Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) i [Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) | Personatges i esquelets, per a tokens | 3D | Dibuix animat |
 | [Quaternius Fantasy Props MegaKit](https://quaternius.com/packs/fantasypropsmegakit.html) | 200+ objectes medievals; 60-70 % gratuït | 3D | Fantasia estilitzada |
 | [Quaternius Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) | 300+ peces de poble | 3D | Fantasia estilitzada |
 | [Kenney Furniture Kit](https://opengameart.org/content/furniture-kit) | 120 mobles, amb imatges des de dalt ja fetes | 3D i PNG | Molt senzill |
@@ -33,10 +35,10 @@ FA Nexus es pot fer servir **a mà** dins de Foundry (v14) per decorar una escen
 ## Generar-los a partir de models 3D
 
 ```bash
-pip install bpy
+pip install bpy pillow numpy
 python3 tools/scene-packs/render_models.py cataleg.json models/ sortida/
 ```
 
 El catàleg diu quin model va a cada imatge, quantes caselles ocupa i, si cal, com es combinen (una taula amb cadires).
 Totes les imatges surten amb la mateixa llum, vistes des de dalt, amb fons transparent i a punt per al `pack.yml`.
-Prova feta: 49 objectes de KayKit en 58 segons, 2,6 MB.
+El paquet `fantasy-3d` està fet així: `tools/scene-packs/fantasy-3d.json` és un bon exemple de catàleg.
