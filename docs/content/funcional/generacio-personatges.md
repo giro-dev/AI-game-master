@@ -20,6 +20,16 @@ El GM pot seleccionar un actor existent com a referència des del menú contextu
 
 La casella **Generate a portrait** decideix si també es crea una imatge. Es pinta en paral·lel amb la resta, es mostra al resultat i, en crear l’actor, es puja a `worlds/<món>/ai-gm/portraits` i s’assigna a la fitxa i al token. Si falla, el personatge es genera igualment. El model es pot canviar amb la variable `PORTRAIT_MODEL`, i la qualitat i la mida, a `game-master.portraits`.
 
+## Habilitats i objectes dels compendis
+
+Si el món té compendis d’objectes (del sistema, de mòduls o del món mateix), la IA hi tria les habilitats, els encanteris o l’equip en lloc d’inventar-se’ls. Cada objecte es copia del compendi, amb la icona i les fórmules, i només en canvien els valors propis del personatge, com els punts gastats en una habilitat.
+
+- Els punts es calculen a partir dels atributs i de les regles dels manuals importats. Són una proposta: convé repassar-ne el total.
+- Un personatge de referència, o si no n’hi ha, un actor d’exemple del sistema, indica quins objectes té qualsevol personatge (per exemple, les habilitats comunes de Call of Cthulhu).
+- Un tipus d’objecte amb menys de cinc entrades es considera una mostra i no s’ofereix. Els tipus que no són a cap compendi els continua escrivint la IA.
+- Alguns sistemes obren un diàleg en afegir certs objectes, com la llengua pròpia a Call of Cthulhu.
+- El model es configura a `game-master.routing.operations.item-selector`.
+
 ## Compatibilitat amb els sistemes de joc
 
 Cal Foundry 14. El mòdul no conté codi específic per a cap sistema:

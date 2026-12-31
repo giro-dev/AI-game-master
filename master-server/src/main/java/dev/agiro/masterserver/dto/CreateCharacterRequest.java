@@ -12,4 +12,5 @@ public class CreateCharacterRequest {
     private String sessionId; // Optional WebSocket session ID for progress updates
     private ReferenceCharacterDto referenceCharacter;
     private boolean generatePortrait;
+    private ItemCatalogDto itemCatalog; // Optional ready-made items to choose from
 }

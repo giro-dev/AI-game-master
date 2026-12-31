@@ -153,8 +153,8 @@ public class CharacterGenerationService {
             log.debug("System data keys: {}", systemData.keySet());
 
             // Step 3: Generate items (90% progress) via ItemGenerationAgent
-            sendProgress(sessionId, "Generating items...", 90);
-            List<CreateCharacterResponse.ItemDto> items = itemGenerationAgent.generateItems(coreConcept, request, language);
+            sendProgress(sessionId, "Choosing skills and items...", 90);
+            List<CreateCharacterResponse.ItemDto> items = itemGenerationAgent.generateItems(coreConcept, systemData, request, language);
             log.info("Generated {} items", items.size());
 
             // Assemble final response

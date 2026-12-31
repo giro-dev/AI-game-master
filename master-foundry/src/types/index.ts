@@ -28,6 +28,8 @@ export interface ItemData {
     type: string;
     img?: string;
     system: Record<string, any>;
+    /** The ready-made item this one is a copy of; `system` then holds only what changes. */
+    sourceUuid?: string | null;
 }
 
 export interface Portrait {
@@ -54,6 +56,35 @@ export interface CharacterBlueprint {
     example: any;
 }
 
+export interface CatalogField {
+    path: string;
+    label: string;
+    /** Only when all the entries share it. */
+    value?: any;
+}
+
+/** Items of one type from one compendium. */
+export interface ItemList {
+    type: string;
+    label: string;
+    source: string;
+    /** The ones a character may change. */
+    fields: CatalogField[];
+    entries: Array<{ uuid: string; name: string; values: Record<string, any> }>;
+}
+
+export interface ExampleItem {
+    type: string;
+    name: string;
+    values: Record<string, any>;
+}
+
+export interface ItemCatalog {
+    lists: ItemList[];
+    /** Items of an existing character of the same type. */
+    example: ExampleItem[];
+}
+
 export interface GenerationRequest {
     prompt: string;
     actorType: string;
@@ -62,6 +93,7 @@ export interface GenerationRequest {
     sessionId?: string;
     worldId?: string;
     generatePortrait?: boolean;
+    itemCatalog?: ItemCatalog;
     referenceCharacter?: {
         systemId: string;
         actorType: string;

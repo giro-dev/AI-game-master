@@ -6,6 +6,7 @@
 
 import { FieldTreeBuilder } from '../utils/field-tree-builder.js';
 import { CharacterGenerationService } from '../services/character-generation-service.js';
+import { buildItemCatalog } from '../services/item-catalog.js';
 import { importActor } from '../services/actor-importer.js';
 import type { FieldDefinition, CharacterData, ValidationError } from '../types/index.js';
 import { getServerUrl } from '../settings.js';
@@ -178,6 +179,7 @@ export class GeneratePanel {
 
             if (game.aiGM.postProcessor) blueprint = game.aiGM.postProcessor.enhanceBlueprint(blueprint);
 
+            const itemCatalog = await buildItemCatalog(this.selectedActorType, referenceCharacter, game.aiGM.blueprintGenerator.schemaExtractor);
             const sessionId: string | null = game.aiGM?.wsClient?.getSessionId() ?? null;
             const request = this._charService.buildRequest({
                 prompt,
@@ -187,6 +189,7 @@ export class GeneratePanel {
                 sessionId,
                 worldId: game.world?.id ?? null,
                 generatePortrait: this.generatePortrait,
+                itemCatalog,
                 referenceCharacter
             });
             const charData = await this._charService.generateCharacter(request);
@@ -227,10 +230,15 @@ export class GeneratePanel {
         const portraitHTML = portrait
             ? `<img class="portrait-preview" alt="" src="data:${escapeHtml(portrait.mimeType)};base64,${escapeHtml(portrait.image)}">` : '';
 
+        const items = this.characterData.items ?? [];
+        const itemsHTML = items.length
+            ? `<details class="hint"><summary>${items.length} items</summary>${escapeHtml(items.map(i => i.name).join(', '))}</details>` : '';
+
         container.html(`
             <div class="result-card">
                 <h4><i class="fas fa-user"></i> ${escapeHtml(this.characterData.actor?.name ?? 'Character')}</h4>
                 ${portraitHTML}
+                ${itemsHTML}
                 ${warningsHTML}
                 <div class="btn-row">
                     <button type="button" class="btn btn-success btn-block" data-action="create-character">

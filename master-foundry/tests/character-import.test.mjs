@@ -4,6 +4,7 @@ import { dataModel, fields as F, installSystem } from './fake-foundry.mjs';
 import { SchemaExtractor } from '../dist/schema/schema-extractor.js';
 import { buildSystemData } from '../dist/schema/system-data-builder.js';
 import { importActor } from '../dist/services/actor-importer.js';
+import { buildItemCatalog } from '../dist/services/item-catalog.js';
 
 const paths = (extractor, type) => extractor.extractActorType(type).fields.map(f => f.path);
 const build = (type, proposed) => buildSystemData(new SchemaExtractor().getTypeSchema('Actor', type), proposed);
@@ -113,4 +114,63 @@ test('the actor survives bad items, unknown types and a system that rejects its 
     assert.deepEqual(log.updates, [{ system: { bio: 'x' } }]);
     assert.deepEqual(log.items, [{ _id: 'i1', system: { rank: 3 } }, { name: 'Martial arts', type: 'skill', system: { rank: 1 } }]);
     assert.equal(issues.length, 2);
+});
+
+test('the catalogue lists the types that compendia really offer, with what tells their entries apart', async () => {
+    installSystem({ template });
+    const skill = (name, rank) => ({ uuid: `u-${name}`, name, type: 'skill', system: { rank } });
+    const skills = ['Climb', 'Hide', 'Jump', 'Swim', 'Track'].map((name, i) => skill(name, i));
+    const example = { type: 'hero', _id: 'a1' };
+    game.packs = [
+        { documentName: 'Item', title: 'Skills', getIndex: async () => [...skills, { uuid: 'g', name: 'Rope', type: 'gear' }] },
+        { documentName: 'Item', title: 'More', getIndex: async () => [skill('climb', 9), skill('Fly', 1)] },
+        { documentName: 'Item', title: 'Broken', getIndex: async () => { throw new Error('no'); } },
+        {
+            documentName: 'Actor', title: 'Heroes', getIndex: async () => [example, { type: 'monster', _id: 'a2' }],
+            getDocument: async id => ({ toObject: () => ({ items: id === 'a1' ? [skill('Hide', 4), { type: 'gear', name: 'Rope' }] : [] }) }),
+        },
+    ];
+    const warn = console.warn;
+    console.warn = () => {};
+    const { lists, example: items } = await buildItemCatalog('hero', null, new SchemaExtractor()).finally(() => { console.warn = warn; });
+
+    assert.deepEqual(lists.map(l => [l.type, l.source, l.entries.length]), [['skill', 'Skills', 5], ['skill', 'More', 1]]);
+    assert.deepEqual(lists[0].entries[1], { uuid: 'u-Hide', name: 'Hide', values: { rank: 1 } });
+    assert.deepEqual(items, [{ type: 'skill', name: 'Hide', values: { rank: 4 } }]);
+    // The rank tells these entries apart, but there is nothing else to change; the bonus is what is left for the character.
+    assert.deepEqual(lists[0].fields.map(f => f.path), ['system.rank']);
+    game.model.Item.skill.bonus = 0;
+    game.packs = [{ documentName: 'Item', title: 'Skills', getIndex: async () => skills }];
+    const again = await buildItemCatalog('hero', null, new SchemaExtractor());
+    assert.deepEqual(again.lists[0].fields.map(f => f.path), ['system.bonus']);
+
+    game.model.Item.skill.total = -1;
+    for (const { system } of skills) Object.assign(system, { bonus: 0, total: -1 });
+    const known = { items: [{ type: 'skill', name: 'Hide', system: { rank: 1, bonus: 2, total: null } }] };
+    const { lists: [withKnown] } = await buildItemCatalog('hero', known, new SchemaExtractor());
+    assert.deepEqual(withKnown.fields.map(f => f.path), ['system.bonus']);
+});
+
+test('a chosen item is copied from its compendium, changing only its values', async () => {
+    installSystem({ template });
+    const created = [];
+    globalThis.Actor = { implementation: { create: async data => ({
+        name: data.name, items: [], createEmbeddedDocuments: async (_, batch) => { created.push(...batch); },
+    }) } };
+    foundry.utils.mergeObject = (a, b) => ({ ...a, ...b });
+    globalThis.fromUuid = async uuid => (uuid === 'ok' ? { name: 'Hide', type: 'skill', img: 'hide.svg', system: { rank: 1, note: 'n' } } : null);
+    game.items = Object.assign([], { fromCompendium: doc => structuredClone({ ...doc, name: doc.name }) });
+    const warn = console.warn;
+    console.warn = () => {};
+    await importActor({
+        actor: { name: 'Nora' },
+        items: [
+            { type: 'skill', name: 'Hide', sourceUuid: 'ok', system: { rank: 5 } },
+            { type: 'skill', name: 'Gone', sourceUuid: 'missing', system: { rank: 2 } },
+        ],
+    }, 'hero', new SchemaExtractor()).finally(() => { console.warn = warn; });
+    assert.deepEqual(created, [
+        { name: 'Hide', type: 'skill', img: 'hide.svg', system: { rank: 5, note: 'n' } },
+        { name: 'Gone', type: 'skill', system: { rank: 2 } },
+    ]);
 });

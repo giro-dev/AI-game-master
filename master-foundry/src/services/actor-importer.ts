@@ -76,10 +76,8 @@ async function createActor(base: Record<string, any>, system: Record<string, any
 }
 
 async function importItems(actor: any, items: any[], extractor: SchemaExtractor, issues: string[]): Promise<void> {
-    const updates: any[] = [];
-    const creations: any[] = [];
     const labels = extractor.getItemTypeLabels();
-
+    const byType = new Map<string, any[]>();
     for (const item of items) {
         const wanted = normalizeKey(item?.type);
         const type = extractor.getItemTypes().find(t => t === item?.type)
@@ -91,17 +89,39 @@ async function importItems(actor: any, items: any[], extractor: SchemaExtractor,
         const name = String(item.name || '').trim() || labels[type];
         const built = buildSystemData(extractor.getTypeSchema('Item', type), item.system);
         issues.push(...built.issues.map(issue => `${name} – ${issue}`));
-
-        // Some systems give new actors their standard items (skills, for example): fill those in instead of repeating them.
-        const existing = actor.items.find((i: any) => i.type === type && normalizeKey(i.name) === normalizeKey(name)
-            && !updates.some(u => u._id === i.id));
-        // The image is left out on purpose: the AI makes up paths that do not exist.
-        if (existing) updates.push({ _id: existing.id, system: built.system });
-        else creations.push({ name, type, system: built.system });
+        const data = await copyOf(item.sourceUuid, built.system, issues) ?? { name, type, system: built.system };
+        byType.set(type, [...(byType.get(type) ?? []), { data, changes: built.system }]);
     }
 
-    await inBulk(updates, batch => actor.updateEmbeddedDocuments('Item', batch), issues);
-    await inBulk(creations, batch => actor.createEmbeddedDocuments('Item', batch), issues);
+    // One type at a time, the largest group first: some systems add on their own what an item relies on (the skill of
+    // a weapon), unless the character already has it.
+    for (const [type, group] of [...byType].sort(([, a], [, b]) => b.length - a.length)) {
+        const updates: any[] = [];
+        const creations: any[] = [];
+        for (const { data, changes } of group) {
+            // Some systems give new actors their standard items: fill those in instead of repeating them.
+            const existing = actor.items.find((i: any) => i.type === type && normalizeKey(i.name) === normalizeKey(data.name)
+                && !updates.some(u => u._id === i.id));
+            // The image the AI gives is left out on purpose: it makes up paths that do not exist.
+            if (existing) updates.push({ _id: existing.id, system: changes });
+            else creations.push(data);
+        }
+        await inBulk(updates, batch => actor.updateEmbeddedDocuments('Item', batch), issues);
+        await inBulk(creations, batch => actor.createEmbeddedDocuments('Item', batch), issues);
+    }
+}
+
+/** A ready-made item with the changes for this character. */
+async function copyOf(uuid: string | null | undefined, changes: Record<string, any>, issues: string[]): Promise<any | null> {
+    if (!uuid) return null;
+    try {
+        const data = game.items.fromCompendium(await fromUuid(uuid));
+        data.system = foundry.utils.mergeObject(data.system, changes);
+        return data;
+    } catch (e: any) {
+        issues.push(`${uuid}: ${e?.message ?? e}`);
+        return null;
+    }
 }
 
 /** All at once; if the system rejects the batch, one by one so that a single bad item does not cost the rest. */

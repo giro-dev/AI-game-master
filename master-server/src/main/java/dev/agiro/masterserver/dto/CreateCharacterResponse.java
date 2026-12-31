@@ -37,6 +37,8 @@ public class CreateCharacterResponse {
         private String type;
         private String img;
         private Map<String, Object> system;
+        /** The ready-made item this one is a copy of; {@code system} then holds only what changes. */
+        private String sourceUuid;
     }
 }
 
