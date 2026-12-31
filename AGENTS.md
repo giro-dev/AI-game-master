@@ -22,7 +22,7 @@ AI-driven Game Master orchestration engine for tabletop RPGs. Integrates LLMs, R
 ### Frontend (`master-foundry/`)
 - **Language:** TypeScript (strict mode)
 - **Target:** ES2020
-- **Platform:** Foundry VTT module (v11 to v14)
+- **Platform:** Foundry VTT module (v14 only)
 - **Build:** `tsc` (no bundler)
 - **Dependencies:** jQuery (Foundry built-in); Foundry types are ambient
 

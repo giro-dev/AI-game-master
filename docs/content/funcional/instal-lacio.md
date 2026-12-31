@@ -19,7 +19,7 @@ La configuració llegeix aquestes variables d’entorn: `OPENAI_API_KEY` (clau d
 
 ## Mòdul de Foundry
 
-Instal·la el directori del mòdul `master-foundry` a Foundry VTT, o bé crea un enllaç des del directori de mòduls a aquest directori. El manifest declara l’identificador `ai-gm` i compatibilitat mínima amb Foundry 11 i verificada fins a la 14.
+Instal·la el directori del mòdul `master-foundry` a Foundry VTT, o bé crea un enllaç des del directori de mòduls a aquest directori. El manifest declara l’identificador `ai-gm` i compatibilitat només amb Foundry 14, que necessita Node.js 24 o posterior.
 
 Un cop activat el mòdul, obre la configuració del mòdul **AI Game Master** i defineix l’URL del servidor. El valor inicial és `http://localhost:8080`; si el servidor és en un altre host, substitueix-lo per la seva URL accessible des de Foundry.
 

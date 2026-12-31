@@ -101,7 +101,8 @@ public class ItemGenerationAgent {
             final ReferenceCharacterDto ref = refOpt.get();
             log.info("Pass A — generating {} required CDI type(s) (async)", requiredItemTypes.size());
             passAFuture = ParallelCalls.submit(
-                    () -> generateRequiredItems(coreConcept, request, language, ref, requiredItemTypes, profile));
+                    () -> ParallelCalls.withRetry(
+                            () -> generateRequiredItems(coreConcept, request, language, ref, requiredItemTypes, profile)));
         }
 
         if (runPassB) {

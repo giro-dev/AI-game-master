@@ -1,6 +1,7 @@
 package dev.agiro.masterserver.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agiro.masterserver.dto.CharacterBlueprintDto;
 import dev.agiro.masterserver.dto.SystemProfileDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -214,5 +215,45 @@ class FieldFillerAgentConstraintTest {
                 .filter(e -> e.getKey().startsWith(prefix) && e.getValue() instanceof Number)
                 .mapToInt(e -> ((Number) e.getValue()).intValue())
                 .sum();
+    }
+
+    // ─── matching the model's answer to the blueprint ────────────────────
+
+    private static CharacterBlueprintDto.FieldDto field(String path) {
+        CharacterBlueprintDto.FieldDto field = new CharacterBlueprintDto.FieldDto();
+        field.setPath(path);
+        return field;
+    }
+
+    @Test
+    void answersMatchTheirFieldsWhateverTheirShape() {
+        var fields = List.of(field("system.str.value"), field("system.dex.value"), field("system.bio"), field("system.hp.max"));
+        Map<String, Object> answer = Map.of(
+                "system.str.value", 5,
+                "system", Map.of("dex", 7, "hp", Map.of("max", 12)),
+                "bio", "Tall",
+                "concept", "not a field of this system");
+
+        assertEquals(Map.of("system.str.value", 5, "system.dex.value", 7, "system.bio", "Tall", "system.hp.max", 12),
+                FieldFillerAgent.matchToFields(answer, fields));
+    }
+
+    @Test
+    void budgetsCountValuesAndNotTheirLimits() {
+        var constraint = SystemProfileDto.DetectedConstraint.builder()
+                .type("point_budget").fieldPath("system.attributes").parameters(Map.of("total", "10", "min", 0, "max", 8)).build();
+        SystemProfileDto profile = SystemProfileDto.builder().detectedConstraints(List.of(constraint)).build();
+        Map<String, Object> data = Map.of(
+                "system.attributes.str.value", 6, "system.attributes.str.max", 12,
+                "system.attributes.dex.value", 4, "system.attributes.dex.max", 12);
+
+        assertEquals(data, agent.enforceConstraints(data, null, profile));
+    }
+
+    @Test
+    void fieldDefaultsReachTheModel() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        var field = mapper.readValue("{\"path\":\"system.rank\",\"default\":3}", CharacterBlueprintDto.FieldDto.class);
+        assertEquals("{\"path\":\"system.rank\",\"default\":3}", mapper.writeValueAsString(field));
     }
 }

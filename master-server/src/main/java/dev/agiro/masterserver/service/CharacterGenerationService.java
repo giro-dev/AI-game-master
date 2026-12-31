@@ -217,7 +217,7 @@ public class CharacterGenerationService {
         log.info("Assembled character name: '{}'", name);
         
         // Build nested system data structure from flat field paths
-        Map<String, Object> nestedSystem = buildNestedStructure(systemData, coreConcept);
+        Map<String, Object> nestedSystem = buildNestedStructure(systemData);
         log.info("Nested system top-level keys: {}", nestedSystem.keySet());
         actor.setSystem(nestedSystem);
         
@@ -233,14 +233,12 @@ public class CharacterGenerationService {
     }
 
     /**
-     * Build nested structure from flat field paths.
-     * System-agnostic: merges ALL core concept fields into the system data
-     * (not just hardcoded "concepto", "biografia", "descripcion").
+     * Build nested structure from flat field paths. The concept is not merged in: its keys are ours, not the
+     * system's, and the field filler already writes it into the fields where it belongs.
      */
-    private Map<String, Object> buildNestedStructure(Map<String, Object> flatData, Map<String, Object> coreConcept) {
+    private Map<String, Object> buildNestedStructure(Map<String, Object> flatData) {
         Map<String, Object> nested = new java.util.HashMap<>();
         
-        // First: convert flat AI field paths to nested structure
         for (Map.Entry<String, Object> entry : flatData.entrySet()) {
             String path = entry.getKey();
             Object value = entry.getValue();
@@ -251,15 +249,6 @@ public class CharacterGenerationService {
             }
             
             setNestedValue(nested, path, value);
-        }
-        
-        // Second: merge concept fields only where they don't collide with system data.
-        // This prevents concept text (biography, description) from overwriting numeric
-        // fields when the AI happens to use the same top-level key.
-        for (Map.Entry<String, Object> conceptEntry : coreConcept.entrySet()) {
-            String key = conceptEntry.getKey();
-            if ("name".equals(key)) continue; // Name is handled at actor level
-            nested.putIfAbsent(key, conceptEntry.getValue());
         }
         
         return nested;

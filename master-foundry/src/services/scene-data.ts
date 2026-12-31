@@ -18,16 +18,18 @@ const WALLS: Record<WallKind, Record<string, number>> = {
 
 const DISPOSITIONS: Record<string, number> = { hostile: -1, neutral: 0, friendly: 1 };
 
-export function buildSceneData(scene: SceneDefinition, imagePath: string, generation: number, grid: GridUnits): any {
+export function buildSceneData(scene: SceneDefinition, imagePath: string, grid: GridUnits): any {
     const px = scene.grid.cellSize;
     const start = scene.partyStart[0] ?? { col: 0, row: 0 };
 
-    const data: any = {
+    return {
         name: scene.name,
         width: scene.grid.columns * px,
         height: scene.grid.rows * px,
         // Any padding would shift the image but not the wall coordinates.
         padding: 0,
+        levels: [{ name: scene.name, background: { src: imagePath } }],
+        environment: { darknessLevel: scene.darkness, globalLight: { enabled: scene.globalLight, darkness: { min: 0, max: 0.5 } } },
         grid: { type: 1, size: px, distance: grid.distance, units: grid.units },
         tokenVision: true,
         initial: { x: (start.col + 0.5) * px, y: (start.row + 0.5) * px, scale: 0.6 },
@@ -48,16 +50,6 @@ export function buildSceneData(scene: SceneDefinition, imagePath: string, genera
         })),
         flags: { 'ai-gm': { sceneId: scene.id, schemaVersion: scene.schemaVersion } },
     };
-
-    // v14 moved the background image from the scene to its levels.
-    if (generation >= 14) data.levels = [{ name: scene.name, background: { src: imagePath } }];
-    else data.background = { src: imagePath };
-
-    // v12 grouped the lighting settings under `environment`.
-    if (generation >= 12) data.environment = { darknessLevel: scene.darkness, globalLight: { enabled: scene.globalLight, darkness: { min: 0, max: 0.5 } } };
-    else Object.assign(data, { darkness: scene.darkness, globalLight: scene.globalLight });
-
-    return data;
 }
 
 /**
@@ -71,7 +63,7 @@ function coverWalls(p: { col: number; row: number; width: number; height: number
     return corners.map((from, i) => ({ c: [...from, ...corners[(i + 1) % 4]], ...WALLS.WALL }));
 }
 
-/** Regions (v12+) that keep dark rooms dark while daylight lights the rest of the scene. */
+/** Regions that keep dark rooms dark while daylight lights the rest of the scene. */
 export function darkRegions(scene: SceneDefinition): any[] {
     if (!scene.globalLight) return [];
     const px = scene.grid.cellSize;

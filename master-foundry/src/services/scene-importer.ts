@@ -13,7 +13,7 @@ export interface ImportOutcome {
     skipped: string[];
 }
 
-const picker = (): any => (foundry as any).applications?.apps?.FilePicker?.implementation ?? FilePicker;
+const picker = (): any => (foundry as any).applications.apps.FilePicker.implementation;
 
 const slug = (text: string): string =>
     text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -46,17 +46,16 @@ export async function importScene(result: SceneResult, newActorType: string): Pr
     const imagePath = await upload(new Blob([bytes], { type: result.imageMimeType }), 'ai-gm/scenes',
         `${slug(definition.name)}-${definition.id.slice(0, 8)}.jpg`);
 
-    const generation = Number(game.release?.generation ?? 12);
     const systemGrid = game.system.grid ?? {};
-    const data = buildSceneData(definition, imagePath, generation, {
-        distance: Number(systemGrid.distance ?? game.system.gridDistance ?? 5) || 5,
-        units: String(systemGrid.units ?? game.system.gridUnits ?? 'ft'),
+    const data = buildSceneData(definition, imagePath, {
+        distance: Number(systemGrid.distance) || 5,
+        units: String(systemGrid.units ?? 'ft'),
     });
     const scene = await Scene.create(data);
     if (!scene) throw new Error('Foundry did not create the scene');
 
     try {
-        return await populate(scene, result, newActorType, generation);
+        return await populate(scene, result, newActorType);
     } catch (e) {
         // Do not leave half a scene behind: a retry would take it for a finished one.
         await scene.delete().catch(() => undefined);
@@ -64,7 +63,7 @@ export async function importScene(result: SceneResult, newActorType: string): Pr
     }
 }
 
-async function populate(scene: any, result: SceneResult, newActorType: string, generation: number): Promise<ImportOutcome> {
+async function populate(scene: any, result: SceneResult, newActorType: string): Promise<ImportOutcome> {
     const { scene: definition } = result;
     const outcome: ImportOutcome = { scene, tokens: 0, createdActors: [], skipped: [] };
     const byName = new Map<string, SceneToken[]>();
@@ -93,9 +92,7 @@ async function populate(scene: any, result: SceneResult, newActorType: string, g
     if (tokenData.length) outcome.tokens = (await scene.createEmbeddedDocuments('Token', tokenData)).length;
 
     const regions = darkRegions(definition);
-    if (regions.length && generation < 12) {
-        ui.notifications.warn('Foundry 11 cannot keep single rooms dark; daylight will light the dark rooms of this scene.');
-    } else if (regions.length) {
+    if (regions.length) {
         try {
             await scene.createEmbeddedDocuments('Region', regions);
         } catch (e) {

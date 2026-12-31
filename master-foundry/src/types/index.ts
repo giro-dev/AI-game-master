@@ -11,6 +11,9 @@ export interface FieldDefinition {
     min?: number;
     max?: number;
     choices?: any[];
+    integer?: boolean;
+    /** Content of an array: a type name, or an object of them. */
+    element?: any;
 }
 
 export interface ActorData {
@@ -73,14 +76,6 @@ export interface ActorSchema {
     type: string;
     fields: FieldDefinition[];
 }
-
-// Cache types
-export interface CachedSchema {
-    schema: ActorSchema;
-    timestamp: number;
-}
-
-export type ActorTypeCache = Map<string, CachedSchema>;
 
 // ── WebSocket types ──
 

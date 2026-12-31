@@ -1,5 +1,8 @@
 package dev.agiro.masterserver.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.util.List;
@@ -36,15 +39,21 @@ public class CharacterBlueprintDto {
     }
 
     @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class FieldDto {
         private String path;
         private String type;
         private String label;
         private Boolean required;
+        @JsonProperty("default")
+        @JsonAlias("defaultValue")
         private Object defaultValue;
         private Object min;
         private Object max;
         private Object choices;
+        private Boolean integer;
+        /** Content of an array: a type name, or an object of them. */
+        private Object element;
     }
 
     @Data

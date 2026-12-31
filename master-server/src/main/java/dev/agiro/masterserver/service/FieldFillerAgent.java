@@ -24,6 +24,8 @@ import java.util.stream.Collectors;
 @Service
 public class FieldFillerAgent {
 
+    private static final int MAX_FIELDS_PER_CALL = 60;
+
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
     private final SystemProfileService systemProfileService;
@@ -41,7 +43,10 @@ public class FieldFillerAgent {
             
             CRITICAL RULES:
             - Fill EVERY field in the list
-            - Respect field types: "string" for text, "number" for integers, "resource" for numbers
+            - "string" and "html" are text, "number" is a plain number (whole when "integer" is true), "boolean" is true or false
+            - "array" is a JSON list whose entries look like "element"; "any" is a number or a short text, whichever the system uses
+            - When a field has "choices", answer with one of them exactly as written
+            - Return the "default" unchanged for technical fields that do not describe the character (switches, modes, module names, formats)
             - Respect min/max constraints strictly
             - If a POINT BUDGET is specified, the values for the constrained fields MUST sum to EXACTLY the required total
             - Before responding, verify the arithmetic: add up all numeric values for budget-constrained groups
@@ -49,7 +54,7 @@ public class FieldFillerAgent {
             - Use the character concept to inform your choices
             - Use the available tools to look up system-specific rules or field guidance if needed.
             
-            RESPONSE FORMAT: valid JSON - a flat object with field paths as keys.
+            RESPONSE FORMAT: valid JSON - a flat object whose keys are the field paths exactly as given.
             Language: {language}
             """;
 
@@ -98,6 +103,7 @@ public class FieldFillerAgent {
             log.info("Using legacy field grouping: {} groups", fieldGroups.size());
         }
 
+        fieldGroups = splitLargeGroups(fieldGroups);
         int totalGroups = fieldGroups.size();
 
         // Launch all field groups in parallel
@@ -108,7 +114,7 @@ public class FieldFillerAgent {
 
             log.info("Launching parallel fill for group '{}' ({} fields)", groupName, fields.size());
             futures.put(groupName, ParallelCalls.submit(
-                    () -> fillFieldGroup(coreConcept, fields, systemContext, language, request)));
+                    () -> ParallelCalls.withRetry(() -> fillFieldGroup(coreConcept, fields, systemContext, language, request))));
         }
 
         // Collect results in order, reporting progress. A failed group fails the whole
@@ -141,18 +147,18 @@ public class FieldFillerAgent {
             if (!"point_budget".equals(constraint.getType())) continue;
             if (constraint.getParameters() == null) continue;
 
-            Number totalBudgetNum = (Number) constraint.getParameters().get("total");
-            if (totalBudgetNum == null) continue;
+            Number totalBudgetNum = asNumber(constraint.getParameters().get("total"));
+            if (totalBudgetNum == null || constraint.getFieldPath() == null) continue;
 
             double totalBudget = totalBudgetNum.doubleValue();
             String budgetPath = constraint.getFieldPath();
-            Number minValNum = (Number) constraint.getParameters().get("min");
-            Number maxValNum = (Number) constraint.getParameters().get("max");
+            Number minValNum = asNumber(constraint.getParameters().get("min"));
+            Number maxValNum = asNumber(constraint.getParameters().get("max"));
             double minVal = minValNum != null ? minValNum.doubleValue() : 0;
             double maxVal = maxValNum != null ? maxValNum.doubleValue() : Double.MAX_VALUE;
 
             List<String> budgetFieldKeys = corrected.keySet().stream()
-                    .filter(k -> k.startsWith(budgetPath))
+                    .filter(k -> isBudgetField(k, budgetPath, corrected.keySet()))
                     .filter(k -> corrected.get(k) instanceof Number)
                     .collect(Collectors.toList());
 
@@ -258,10 +264,10 @@ public class FieldFillerAgent {
             if (!(value instanceof Number)) continue;
 
             double numVal = ((Number) value).doubleValue();
-            Number minNum = (Number) constraint.getParameters().get("min");
-            Number maxNum = (Number) constraint.getParameters().get("max");
+            Number minNum = asNumber(constraint.getParameters().get("min"));
+            Number maxNum = asNumber(constraint.getParameters().get("max"));
 
-            double min = minNum != null ? minNum.doubleValue() : Double.MIN_VALUE;
+            double min = minNum != null ? minNum.doubleValue() : -Double.MAX_VALUE;
             double max = maxNum != null ? maxNum.doubleValue() : Double.MAX_VALUE;
 
             if (numVal < min || numVal > max) {
@@ -321,15 +327,17 @@ public class FieldFillerAgent {
                 if (!"point_budget".equals(constraint.getType())) continue;
 
                 String budgetPath = constraint.getFieldPath();
+                if (budgetPath == null) continue;
+                Set<String> groupPaths = fields.stream().map(CharacterBlueprintDto.FieldDto::getPath).collect(Collectors.toSet());
                 List<CharacterBlueprintDto.FieldDto> budgetFields = fields.stream()
-                        .filter(f -> f.getPath() != null && f.getPath().startsWith(budgetPath))
+                        .filter(f -> f.getPath() != null && isBudgetField(f.getPath(), budgetPath, groupPaths))
                         .filter(f -> "number".equals(f.getType()) || "resource".equals(f.getType()))
                         .collect(Collectors.toList());
 
                 if (!budgetFields.isEmpty() && constraint.getParameters() != null) {
-                    Number totalBudget = (Number) constraint.getParameters().get("total");
-                    Number minVal = (Number) constraint.getParameters().get("min");
-                    Number maxVal = (Number) constraint.getParameters().get("max");
+                    Number totalBudget = asNumber(constraint.getParameters().get("total"));
+                    Number minVal = asNumber(constraint.getParameters().get("min"));
+                    Number maxVal = asNumber(constraint.getParameters().get("max"));
 
                     if (totalBudget != null) {
                         userPrompt.append("\n=== MANDATORY BUDGET FOR THIS GROUP ===\n");
@@ -369,7 +377,73 @@ public class FieldFillerAgent {
         if (result == null) {
             return Map.of();
         }
-        log.debug("Field group response: {} keys", result.size());
+        Map<String, Object> values = matchToFields(result, fields);
+        log.debug("Field group response: {} of {} fields", values.size(), fields.size());
+        return values;
+    }
+
+    /**
+     * Keeps the answers that belong to the requested fields, keyed by their exact path. Models answer with the flat
+     * paths they are asked for, but also with nested objects or without the "system." prefix.
+     */
+    static Map<String, Object> matchToFields(Map<String, Object> answer, List<CharacterBlueprintDto.FieldDto> fields) {
+        Map<String, Object> values = new java.util.LinkedHashMap<>();
+        for (CharacterBlueprintDto.FieldDto field : fields) {
+            String path = field.getPath();
+            if (path == null) continue;
+            Object value = findPath(answer, path);
+            if (value == null && path.startsWith("system.")) value = findPath(answer, path.substring("system.".length()));
+            if (value != null) values.put(path, value);
+        }
+        return values;
+    }
+
+    /** Looks a path up trying every split between flat keys and nested objects ("a.b": {"c": 1} is "a.b.c"). */
+    private static Object findPath(Map<?, ?> source, String path) {
+        if (source.get(path) != null) return source.get(path);
+        for (int dot = path.lastIndexOf('.'); dot > 0; dot = path.lastIndexOf('.', dot - 1)) {
+            Object child = source.get(path.substring(0, dot));
+            String rest = path.substring(dot + 1);
+            if (child instanceof Map<?, ?> nested) {
+                Object found = findPath(nested, rest);
+                if (found != null) return found;
+            } else if (child != null && "value".equals(rest)) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    /** A budget is spent on the values under its path, not on the limits or modifiers that go along with them. */
+    static boolean isBudgetField(String path, String budgetPath, Set<String> allPaths) {
+        if (!path.equals(budgetPath) && !path.startsWith(budgetPath.endsWith(".") ? budgetPath : budgetPath + ".")) return false;
+        int dot = path.lastIndexOf('.');
+        return dot < 0 || path.endsWith(".value") || !allPaths.contains(path.substring(0, dot) + ".value");
+    }
+
+    /** Learned constraints come from a model, which sometimes writes numbers as text. */
+    private static Number asNumber(Object value) {
+        if (value instanceof Number number) return number;
+        try {
+            return value == null ? null : Double.valueOf(value.toString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Long lists get cut short or answered in part, so they are asked for in several calls. */
+    private static Map<String, List<CharacterBlueprintDto.FieldDto>> splitLargeGroups(
+            Map<String, List<CharacterBlueprintDto.FieldDto>> groups) {
+        Map<String, List<CharacterBlueprintDto.FieldDto>> result = new java.util.LinkedHashMap<>();
+        groups.forEach((name, fields) -> {
+            if (fields.size() <= MAX_FIELDS_PER_CALL) {
+                result.put(name, fields);
+                return;
+            }
+            for (int from = 0, part = 1; from < fields.size(); from += MAX_FIELDS_PER_CALL, part++) {
+                result.put(name + " (" + part + ")", fields.subList(from, Math.min(from + MAX_FIELDS_PER_CALL, fields.size())));
+            }
+        });
         return result;
     }
 
