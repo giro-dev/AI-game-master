@@ -61,12 +61,12 @@ export function buildSceneData(scene: SceneDefinition, imagePath: string, genera
 }
 
 /**
- * Pillars and the like are cover: they stop movement and sight. Other furniture stays passable on purpose, so the
+ * Pillars and tree trunks are cover: they stop movement and sight. Other furniture stays passable on purpose, so the
  * table can climb on tables or squeeze past barrels; the layout already leaves a clear way around it.
  */
-function coverWalls(p: { col: number; row: number; width: number; height: number }, px: number): any[] {
-    const [left, top] = [p.col + 0.2, p.row + 0.2];
-    const [right, bottom] = [p.col + p.width - 0.2, p.row + p.height - 0.2];
+function coverWalls(p: { col: number; row: number; width: number; height: number; coverInset: number }, px: number): any[] {
+    const [left, top] = [p.col + p.coverInset, p.row + p.coverInset];
+    const [right, bottom] = [p.col + p.width - p.coverInset, p.row + p.height - p.coverInset];
     const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(c => c.map(v => Math.round(v * px)));
     return corners.map((from, i) => ({ c: [...from, ...corners[(i + 1) % 4]], ...WALLS.WALL }));
 }

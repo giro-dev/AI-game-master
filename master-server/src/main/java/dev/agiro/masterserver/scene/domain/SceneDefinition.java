@@ -55,9 +55,10 @@ public record SceneDefinition(
     /**
      * @param rotation side the back of the prop faces: 0 top, 90 right, 180 bottom, 270 left
      * @param cover    also blocks movement and sight in play
+     * @param coverInset cells between the edge of the prop and the part that is cover
      */
     public record PlacedProp(String type, String roomId, int col, int row, int width, int height,
-                             int rotation, boolean blocking, boolean cover) {
+                             int rotation, boolean blocking, boolean cover, double coverInset) {
     }
 
     public record Token(String id, String name, String roomId, int col, int row, int size,

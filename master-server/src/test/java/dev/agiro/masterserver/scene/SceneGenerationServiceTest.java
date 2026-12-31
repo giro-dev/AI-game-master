@@ -39,6 +39,16 @@ class SceneGenerationServiceTest {
         SceneResponse response = service.generate(new SceneRequest(null, null, null, null, ScenePlans.crypt("dungeon"), 1L,
                 List.of(new SceneRequest.ActorRef("ogre", 3))));
         assertEquals(3, response.scene().tokens().stream().filter(t -> t.name().equals("Ogre")).findFirst().orElseThrow().size());
+        assertTrue(response.warnings().stream().noneMatch(w -> w.contains("reserved")));
+    }
+
+    @Test
+    void actorsTooBigForTheLayoutAreReported() {
+        SceneResponse response = service.generate(new SceneRequest(null, null, null, null, ScenePlans.crypt("dungeon"), 1L,
+                List.of(new SceneRequest.ActorRef("ogre", 6), new SceneRequest.ActorRef("Tarrasque", 6))));
+        assertEquals(1, response.warnings().stream().filter(w -> w.startsWith("Ogre takes up 6x6")).count());
+        assertTrue(response.warnings().stream().noneMatch(w -> w.contains("Tarrasque")));
+        assertTrue(response.scene().tokens().stream().allMatch(t -> t.size() <= 4));
     }
 
     @Test

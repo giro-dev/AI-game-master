@@ -532,7 +532,7 @@ public final class SceneLayoutEngine {
             int y = n == 2 ? spanY - from.row() - from.height() : from.row();
             if (!fits(room, type, x, y, from.width(), from.height())) return null;
             PlacedProp p = new PlacedProp(type.key(), from.roomId(), x, y, from.width(), from.height(),
-                    from.rotation(), type.blocking(), type.cover());
+                    from.rotation(), type.blocking(), type.cover(), type.coverInset());
             return commit(room, type, p) ? p : null;
         }
 
@@ -585,7 +585,7 @@ public final class SceneLayoutEngine {
                         }
                     }
                     spots.add(new Spot(new PlacedProp(type.key(), rooms.get(room).id(), c.col(), c.row(), w, h,
-                            side * 90, type.blocking(), type.cover()), score));
+                            side * 90, type.blocking(), type.cover(), type.coverInset()), score));
                 }
             }
             spots.sort(Comparator.comparingDouble(Spot::score));

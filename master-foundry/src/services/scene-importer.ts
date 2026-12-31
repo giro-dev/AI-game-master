@@ -92,8 +92,10 @@ async function populate(scene: any, result: SceneResult, newActorType: string, g
     }
     if (tokenData.length) outcome.tokens = (await scene.createEmbeddedDocuments('Token', tokenData)).length;
 
-    const regions = generation >= 12 ? darkRegions(definition) : [];
-    if (regions.length) {
+    const regions = darkRegions(definition);
+    if (regions.length && generation < 12) {
+        ui.notifications.warn('Foundry 11 cannot keep single rooms dark; daylight will light the dark rooms of this scene.');
+    } else if (regions.length) {
         try {
             await scene.createEmbeddedDocuments('Region', regions);
         } catch (e) {

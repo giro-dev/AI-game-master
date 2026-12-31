@@ -61,7 +61,8 @@ piano:
   size: [2, 1]         # caselles: al llarg de l'esquena, i de l'esquena cap endavant
   place: wall          # wall, corner, center o any
   blocking: true       # false: s'hi pot caminar per sobre (catifes)
-  cover: false         # true: a Foundry talla el pas i la visió (columnes)
+  cover: false         # true: a Foundry talla el pas i la visió (columnes, arbres)
+  coverInset: 0.2      # amb cover: caselles entre la vora del moble i la part que talla el pas (el tronc d'un arbre)
   symmetric: false     # true: les repetides es col·loquen en mirall
   rotates: true        # false: sempre mira cap avall (làpides en filera)
   light: { bright: 3, dim: 6, color: "#ffdca0", animation: torch }  # radis en caselles

@@ -40,7 +40,7 @@ props:
   cage: { draw: cage, size: [2, 2], place: corner }
   fountain: { draw: fountain, size: [2, 2], place: center }
   tent: { draw: tent, size: [2, 2] }
-  tree: { draw: tree, size: [2, 2] }
+  tree: { draw: tree, size: [2, 2], cover: true, coverInset: 0.65 }
   rock: { draw: rock }
   bush: { draw: bush, blocking: false }
   pool: { draw: pool, size: [3, 2], blocking: false }

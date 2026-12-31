@@ -52,7 +52,7 @@ public class SceneGenerationService {
                 : request.plan();
 
         List<String> warnings = new ArrayList<>();
-        ScenePlan plan = withKnownSizes(ScenePlanNormalizer.normalize(raw, pack, warnings), request.actors());
+        ScenePlan plan = withKnownSizes(ScenePlanNormalizer.normalize(raw, pack, warnings), request.actors(), warnings);
         // Within JavaScript's safe integers, because the client sends it back.
         long seed = request.seed() != null ? request.seed() : ThreadLocalRandom.current().nextLong(1L << 40);
         SceneDefinition scene = SceneLayoutEngine.layout(plan, pack, seed, warnings);
@@ -62,18 +62,26 @@ public class SceneGenerationService {
     }
 
     /** A creature that is an existing actor reserves that actor's space, whatever the LLM guessed. */
-    private static ScenePlan withKnownSizes(ScenePlan plan, List<SceneRequest.ActorRef> actors) {
+    private static ScenePlan withKnownSizes(ScenePlan plan, List<SceneRequest.ActorRef> actors, List<String> warnings) {
         if (actors == null || actors.isEmpty()) return plan;
         Map<String, Integer> sizes = new HashMap<>();
         for (SceneRequest.ActorRef a : actors) {
             if (a.name() != null && a.size() != null) {
-                sizes.put(a.name().trim().toLowerCase(Locale.ROOT), Math.max(1, Math.min(ScenePlanNormalizer.MAX_CREATURE_SIZE, a.size())));
+                sizes.put(a.name().trim().toLowerCase(Locale.ROOT), Math.max(1, a.size()));
             }
         }
+        int max = ScenePlanNormalizer.MAX_CREATURE_SIZE;
+        plan.rooms().stream().flatMap(r -> r.creatures().stream()).map(ScenePlan.Creature::name).distinct().forEach(name -> {
+            int size = sizes.getOrDefault(name.toLowerCase(Locale.ROOT), 1);
+            if (size > max) {
+                warnings.add(name + " takes up " + size + "x" + size + " cells but only " + max + "x" + max
+                        + " were reserved: check that it does not overlap walls or furniture");
+            }
+        });
         List<ScenePlan.Room> rooms = plan.rooms().stream().map(r -> new ScenePlan.Room(r.id(), r.name(), r.description(),
                 r.size(), r.floor(), r.lighting(), r.outdoor(), r.windows(), r.props(),
                 r.creatures().stream().map(c -> new ScenePlan.Creature(c.name(), c.count(), c.disposition(),
-                        sizes.getOrDefault(c.name().toLowerCase(Locale.ROOT), c.size()), c.hidden())).toList())).toList();
+                        Math.min(max, sizes.getOrDefault(c.name().toLowerCase(Locale.ROOT), c.size())), c.hidden())).toList())).toList();
         return new ScenePlan(plan.title(), plan.summary(), plan.environment(), plan.timeOfDay(), plan.entranceRoomId(),
                 rooms, plan.connections());
     }

@@ -92,8 +92,8 @@ props:
   rubble: { images: [props/rubble-1.png], size: [2, 1], place: any }
 
   # Outdoors
-  autumn_tree: { images: [props/autumn_tree-1.png, props/autumn_tree-2.png], size: [2, 2], place: any }
-  dead_tree: { images: [props/dead_tree.png], size: [2, 2], place: any }
+  autumn_tree: { images: [props/autumn_tree-1.png, props/autumn_tree-2.png], size: [2, 2], place: any, cover: true, coverInset: 0.65 }
+  dead_tree: { images: [props/dead_tree.png], size: [2, 2], place: any, cover: true, coverInset: 0.65 }
   stump: { images: [props/stump-1.png, props/stump-2.png], place: any }
 
   # Light

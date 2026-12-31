@@ -192,8 +192,10 @@ public final class ScenePackLoader {
             check(light.dim() >= light.bright() && light.dim() > 0, "prop '" + key + "': dim must reach at least as far as bright");
         }
         boolean cover = Boolean.TRUE.equals(p.get("cover"));
+        double coverInset = number(p, "coverInset", 0.2);
+        check(coverInset >= 0 && coverInset * 2 < Math.min(width, depth), "prop '" + key + "': coverInset leaves nothing to be cover");
         return new PropSpec(key, width, depth, constant(Place.class, p.getOrDefault("place", "any")),
-                cover || !Boolean.FALSE.equals(p.get("blocking")), cover, Boolean.TRUE.equals(p.get("symmetric")), !Boolean.FALSE.equals(p.get("rotates")),
+                cover || !Boolean.FALSE.equals(p.get("blocking")), cover, coverInset, Boolean.TRUE.equals(p.get("symmetric")), !Boolean.FALSE.equals(p.get("rotates")),
                 Boolean.TRUE.equals(p.get("mounted")), light, draw, files);
     }
 

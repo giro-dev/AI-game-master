@@ -26,7 +26,7 @@ export interface SceneDefinition {
     rooms: Array<{ id: string; name: string; description: string; floor: string; outdoor: boolean; corridor: boolean; dark: boolean; cells: Cell[] }>;
     walls: Array<{ id: string; x1: number; y1: number; x2: number; y2: number; kind: WallKind }>;
     lights: Array<{ id: string; x: number; y: number; bright: number; dim: number; color: string; animation: string | null }>;
-    props: Array<Cell & { type: string; roomId: string; width: number; height: number; rotation: number; blocking: boolean; cover: boolean }>;
+    props: Array<Cell & { type: string; roomId: string; width: number; height: number; rotation: number; blocking: boolean; cover: boolean; coverInset: number }>;
     tokens: SceneToken[];
     partyStart: Cell[];
 }
