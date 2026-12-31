@@ -43,7 +43,6 @@ public class GameMasterManualSolver {
     public String solveDoubt(String query, String gameSystem, String conversationId) {
         QuestionAnswerAdvisor answerAdvisor = QuestionAnswerAdvisor.builder(vectorStore)
                 .searchRequest(SearchRequest.builder()
-                        .similarityThreshold(0.4d)
                         .topK(6)
                         .filterExpression("foundry_system == '%s'".formatted(gameSystem))
                         .build())

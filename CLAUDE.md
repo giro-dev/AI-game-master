@@ -6,7 +6,7 @@
 
 - **Backend:** Java 21 + Spring Boot 3.5 + Spring AI 1.1 + Gradle (`master-server/`)
 - **Frontend:** TypeScript strict + Foundry VTT module (`master-foundry/`)
-- **Infra:** Docker Compose (PostgreSQL, OpenSearch, Whisper, Piper TTS)
+- **Infra:** Docker Compose (PostgreSQL + pgvector, Whisper, Piper TTS)
 
 ## Commands
 

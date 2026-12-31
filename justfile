@@ -135,13 +135,13 @@ init:
 # First-time setup: create .env, install Foundry deps and build the server.
 setup: init server-build
 
-# ── Infrastructure (PostgreSQL / OpenSearch) ──────────────────────────────
+# ── Infrastructure (PostgreSQL) ──────────────────────────────
 
-# Start PostgreSQL, OpenSearch and Dashboards (not Whisper/Piper: only voice needs them).
+# Start PostgreSQL (not Whisper/Piper: only voice needs them).
 infra-up:
     #!/usr/bin/env bash
     set -euo pipefail
-    docker compose -f "{{ compose_file }}" up -d postgres opensearch opensearch-dashboards
+    docker compose -f "{{ compose_file }}" up -d postgres
 
     echo "Waiting for PostgreSQL..."
     pg_ready=0
@@ -160,28 +160,15 @@ infra-up:
         exit 1
     fi
 
-    echo "Waiting for OpenSearch..."
-    for _ in $(seq 1 120); do
-        if curl -fsS http://localhost:9200 >/dev/null 2>&1; then
-            echo "OpenSearch is ready."
-            exit 0
-        fi
-        sleep 1
-    done
-
-    echo "OpenSearch did not become ready in 120s." >&2
-    docker compose -f "{{ compose_file }}" ps >&2
-    exit 1
-
 # Stop infrastructure containers, keeping their volumes.
 infra-down:
     @docker compose -f "{{ compose_file }}" down
 
-# Stop infrastructure and DELETE PostgreSQL/OpenSearch data volumes.
+# Stop infrastructure and DELETE the data volumes.
 infra-reset:
     #!/usr/bin/env bash
     set -euo pipefail
-    read -r -p "This deletes PostgreSQL/OpenSearch volumes. Continue? [y/N] " answer
+    read -r -p "This deletes all data volumes, PostgreSQL included. Continue? [y/N] " answer
     if [[ ! "$answer" =~ ^[Yy]$ ]]; then
         echo "Cancelled."
         exit 1
@@ -195,18 +182,6 @@ infra-status:
 # Follow infrastructure logs.
 infra-logs:
     @docker compose -f "{{ compose_file }}" logs -f --tail=200
-
-# Create the legacy OpenSearch indices used by the server.
-opensearch-indices:
-    @bash "{{ server_dir }}/setup-opensearch-indices.sh"
-
-# Show OpenSearch cluster health.
-os-health:
-    @curl -fsS "http://localhost:9200/_cluster/health?pretty"
-
-# List OpenSearch indices.
-os-indices:
-    @curl -fsS "http://localhost:9200/_cat/indices?v"
 
 # Open a psql shell in the PostgreSQL container.
 db-shell:

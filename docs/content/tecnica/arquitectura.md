@@ -14,7 +14,7 @@ flowchart LR
   V --> F["master-foundry"]
   F <-->|"REST i STOMP"| B["master-server"]
   B --> M["Models LLM"]
-  B --> R["VectorStore / OpenSearch"]
+  B --> R["VectorStore / pgvector"]
   B --> P["PostgreSQL"]
   B --> W["Whisper"]
   B --> T["Piper o OpenAI TTS"]

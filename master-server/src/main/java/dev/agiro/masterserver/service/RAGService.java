@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 /**
  * Service for Retrieval-Augmented Generation (RAG).
- * Searches the OpenSearch vector store with rich metadata filtering
+ * Searches the pgvector store with rich metadata filtering
  * (foundry_system, world_id, chunk_type, document_type, entity_type).
  */
 @Slf4j

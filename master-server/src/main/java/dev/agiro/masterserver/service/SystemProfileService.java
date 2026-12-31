@@ -576,11 +576,11 @@ public class SystemProfileService {
         Map<String, List<String>> creationChoices;
     }
 
-    // ── Reference Character storage (delegated to OpenSearch repository) ──
+    // ── Reference Character storage (delegated to the repository) ──
 
     /**
      * Store a reference character for a given system + actor type.
-     * Persisted in OpenSearch and cached in memory.
+     * Persisted in PostgreSQL and cached in memory.
      */
     public void storeReferenceCharacter(ReferenceCharacterDto ref) {
         referenceCharacterRepository.save(ref);

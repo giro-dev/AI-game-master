@@ -21,7 +21,7 @@ El que ja està fet es marca amb ✅; la resta és una proposta de treball.
 | 2 | Model routing | Fer servir realment `fallback-model` i passar-hi **tots** els `ChatClient` | Baix | Resiliència i configuració única |
 | 3 | Tools/agents | Un sol `AgentRunner` + definicions declaratives + 3 *toolsets* | Mitjà | 15 `ChatClient` → 1 punt d'entrada |
 | 4 | Protocol | REST per a ordres, **una** cua STOMP per sessió per a esdeveniments | Mitjà | Client i servidor més simples |
-| 5 | Stack | OpenSearch → **pgvector** al PostgreSQL existent | Mitjà | −2 contenidors, −1 client deprecat |
+| 5 | Stack | ✅ OpenSearch → **pgvector** al PostgreSQL existent | Mitjà | −2 contenidors, −1 client deprecat |
 | 6 | Stack | Veu (Whisper/Piper) com a perfil opcional de Docker Compose | Baix | Arrencada sense GPU |
 | 7 | Operació | Flyway, CI, autenticació mínima, higiene del repo | Baix–Mitjà | Seguretat i reproductibilitat |
 
@@ -146,30 +146,21 @@ aquesta web pot ser la documentació humana i `AGENTS.md` enllaçar-hi.
 
 ## 5. Stack més senzill
 
-### 5.1 OpenSearch → pgvector 💡
+### 5.1 OpenSearch → pgvector ✅
 
-Avui calen **PostgreSQL** (estat) + **OpenSearch** + **OpenSearch Dashboards** (vectors), més la dependència
-`opensearch-rest-high-level-client`, que està deprecada.
-
-PostgreSQL 17 ja hi és. Spring AI té `spring-ai-starter-vector-store-pgvector`, i el codi fa servir l'abstracció `VectorStore` i
-`filterExpression` portables, així que el canvi hauria de quedar bàsicament a configuració.
-
-| Pros | Contres |
-|------|---------|
-| −2 contenidors (i ~1–2 GB de RAM a local) | Cal reingerir els llibres |
-| Una sola base de dades per fer còpies de seguretat | Es perd la cerca híbrida/BM25 d'OpenSearch (avui no s'utilitza) |
-| Transaccions entre estat i vectors | Cal verificar l'equivalència de les expressions de filtre |
+*Fet (desembre 2026)*: els vectors viuen al mateix PostgreSQL, a la taula `vector_store`. S'han eliminat OpenSearch,
+OpenSearch Dashboards i la dependència `opensearch-rest-high-level-client`. Detalls a [Ingesta RAG](../tecnica/rag-ingesta/).
 
 ### 5.2 Veu opcional 💡
 
 [`docker-compose.yml`](https://github.com/giro-dev/AI-game-master/blob/main/master-server/docker-compose.yml) aixeca Whisper amb la imatge
 `latest-cuda` (necessita GPU NVIDIA) i Spring Boot arrenca **tots** els serveis (`spring.docker.compose.enabled: true`). Proposta:
 
-- Posar `whisper` i `piper-tts` en un `profile: voice` de Compose (i Dashboards en `profile: debug`).
+- Posar `whisper` i `piper-tts` en un `profile: voice` de Compose.
 - Oferir transcripció per l'API d'OpenAI com a alternativa sense GPU (TTS ja té les dues opcions: Piper i OpenAI).
 - Fixar versions d'imatge en lloc de `latest`.
 
-Amb 5.1 + 5.2 l'arrencada mínima queda en **PostgreSQL + servidor**.
+Amb 5.2 l'arrencada mínima queda en **PostgreSQL + servidor**.
 
 ### 5.3 Esquema de base de dades 💡
 
@@ -192,4 +183,4 @@ Afegir **Flyway** amb una migració inicial a partir de l'esquema actual.
 1. **Neteja (pendent):** 1.1, 2.2 i idioma.
 2. **Routing i agents (≈1 setmana):** implementar *fallback* (2.1), introduir `AgentRunner` i migrar-hi els agents un a un (3.2).
 3. **Protocol (≈1 setmana):** `/api/v1`, cua única per sessió, client STOMP empaquetat (4.1).
-4. **Stack (≈1 setmana):** pgvector + perfils de Compose + Flyway (5.x).
+4. **Stack (≈1 setmana):** perfils de Compose + Flyway (5.2, 5.3).

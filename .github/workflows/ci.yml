@@ -22,7 +22,7 @@ jobs:
         working-directory: master-server
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.7-pg17-trixie
         env:
           POSTGRES_DB: gamemaster
           POSTGRES_USER: gamemaster
@@ -31,16 +31,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U gamemaster"
           --health-interval 5s --health-timeout 5s --health-retries 12
-      opensearch:
-        image: opensearchproject/opensearch:2.19.1
-        env:
-          discovery.type: single-node
-          DISABLE_SECURITY_PLUGIN: "true"
-          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
-        ports: ["9200:9200"]
-        options: >-
-          --health-cmd "curl -fs http://localhost:9200/_cluster/health"
-          --health-interval 10s --health-timeout 5s --health-retries 18
     env:
       # Cap test crida OpenAI; el context de Spring només necessita que hi hagi un valor.
       OPENAI_API_KEY: ci-placeholder

@@ -17,7 +17,7 @@ flowchart LR
   FV --> MF["Mòdul master-foundry"]
   MF <-->|"REST + WebSocket"| MS["master-server · Spring Boot"]
   MS --> LLM["Models de llenguatge"]
-  MS --> RAG["OpenSearch · coneixement"]
+  MS --> RAG["pgvector · coneixement"]
   MS --> AUDIO["Whisper · Piper / OpenAI"]
   MS --> DB["PostgreSQL · estat d’aventura"]
 ```

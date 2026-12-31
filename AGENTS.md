@@ -13,7 +13,7 @@ AI-driven Game Master orchestration engine for tabletop RPGs. Integrates LLMs, R
 - **Framework:** Spring Boot 3.5.x with Spring AI 1.1.x
 - **Build:** Gradle (Groovy DSL)
 - **Database:** PostgreSQL 17 (via Spring Data JPA, `ddl-auto: update`)
-- **Vector Store:** OpenSearch 2.19.x (for RAG / semantic search)
+- **Vector Store:** pgvector on the same PostgreSQL (for RAG / semantic search)
 - **AI Models:** OpenAI (GPT-4.1 family), Google Gemini (commented out but supported)
 - **TTS:** OpenAI gpt-4o-mini-tts or local Piper (Wyoming protocol)
 - **STT:** Whisper (faster-whisper-server)
@@ -27,7 +27,7 @@ AI-driven Game Master orchestration engine for tabletop RPGs. Integrates LLMs, R
 - **Dependencies:** jQuery (Foundry built-in); Foundry types are ambient
 
 ### Infrastructure
-- **Docker Compose:** PostgreSQL, OpenSearch, OpenSearch Dashboards, Whisper, Piper TTS
+- **Docker Compose:** PostgreSQL (with pgvector), Whisper, Piper TTS
 - **Container:** Eclipse Temurin 21 (multi-stage Dockerfile)
 
 ## Project Structure
@@ -75,7 +75,7 @@ master-foundry/
 - **Director Stateful:** Main narrative engine managing adventure flow, scene state, and tension.
 - **Tension Level:** Numeric value (0-10) tracking narrative pressure during play.
 - **Intent Classifier:** Determines player goal (action, dialogue, meta) with configurable model routing.
-- **RAG Advisor:** Injects game rules from OpenSearch vector store into LLM context.
+- **RAG Advisor:** Injects game rules from the pgvector store into LLM context.
 - **Roll Decision:** AI logic determining if a dice roll is required for a player action.
 - **State Verifier:** Safety layer validating LLM-proposed game state changes.
 - **Model Routing:** Per-operation AI model selection with preferred/fallback, temperature, and latency budgets.

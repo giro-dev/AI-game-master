@@ -12,7 +12,7 @@ weight: 50
 2. Afegeix les metadades base (llibre, món, sistema i fitxer).
 3. Classifica fragments amb el model en lots.
 4. Extreu entitats estructurades dels tipus de fragment adients.
-5. Desa fragments i entitats al `VectorStore`, configurat amb OpenSearch.
+5. Desa fragments i entitats al `VectorStore`, configurat amb pgvector al mateix PostgreSQL.
 
 Els fragments es construeixen amb `TokenTextSplitter` (mida 2.000, mínim de 300 caràcters i longitud mínima per inserir de 50). Els errors de classificació deixen el tipus com `other`.
 
@@ -24,6 +24,6 @@ Els tipus de fragments són `rules`, `character_creation`, `item_definition`, `s
 
 ## Índex i altres ingestes
 
-La configuració del vector store declara índex `vector-store`, embeddings de 1.536 dimensions i similitud cosinus. La ingestió d’aventures segueix una via separada: `AdventureIngestionService` genera l’estructura de mòdul amb actes, escenes, PNJ i pistes. Els compendis de Foundry s’envien com a entrades serialitzades i passen pel pipeline d’ingesta de compendis.
+Els vectors es desen a la taula `vector_store`, amb embeddings de 1.536 dimensions i distància cosinus. La cerca és exacta (`index-type: NONE`): totes les consultes filtren per sistema o món, i un índex HNSW filtra després de cercar i pot tornar menys resultats dels demanats. La ingestió d’aventures segueix una via separada: `AdventureIngestionService` genera l’estructura de mòdul amb actes, escenes, PNJ i pistes. Els compendis de Foundry s’envien com a entrades serialitzades i passen pel pipeline d’ingesta de compendis.
 
 Fonts: [IngestionPipeline](https://github.com/giro-dev/AI-game-master/blob/main/master-server/src/main/java/dev/agiro/masterserver/pdf_extractor/IngestionPipeline.java), [DocumentClassifier](https://github.com/giro-dev/AI-game-master/blob/main/master-server/src/main/java/dev/agiro/masterserver/pdf_extractor/DocumentClassifier.java), [EntityExtractor](https://github.com/giro-dev/AI-game-master/blob/main/master-server/src/main/java/dev/agiro/masterserver/pdf_extractor/EntityExtractor.java), [AdventureIngestionService](https://github.com/giro-dev/AI-game-master/blob/main/master-server/src/main/java/dev/agiro/masterserver/service/AdventureIngestionService.java), [application.yml](https://github.com/giro-dev/AI-game-master/blob/main/master-server/src/main/resources/application.yml).

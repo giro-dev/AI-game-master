@@ -43,13 +43,13 @@ spring:
           options:
             model: gemini-embedding-001
     vectorstore:
-      opensearch:
-        uris: http://localhost:9200
-        index-name: vector-store
+      pgvector:
         initialize-schema: true
         dimensions: 1536
-        similarity: cosinesimil
-        use-approximate-knn: true
+        distance-type: COSINE_DISTANCE
+        # Exact search: every query filters by system/world, and an HNSW index filters after
+        # searching, so it can return fewer than topK. Fast enough for tens of thousands of chunks.
+        index-type: NONE
 
   servlet:
     multipart:
