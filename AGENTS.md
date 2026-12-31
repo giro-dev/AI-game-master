@@ -24,7 +24,7 @@ AI-driven Game Master orchestration engine for tabletop RPGs. Integrates LLMs, R
 - **Target:** ES2020
 - **Platform:** Foundry VTT module (v11 to v14)
 - **Build:** `tsc` (no bundler)
-- **Dependencies:** jQuery (Foundry built-in), Foundry VTT types
+- **Dependencies:** jQuery (Foundry built-in); Foundry types are ambient
 
 ### Infrastructure
 - **Docker Compose:** PostgreSQL, OpenSearch, OpenSearch Dashboards, Whisper, Piper TTS
@@ -43,9 +43,11 @@ master-server/
     repository/      # Spring Data repositories
     service/         # Business logic, AI agents, TTS/STT services
     pdf_extractor/   # PDF parsing for adventure books
+    scene/           # Scene Studio: LLM plan -> deterministic layout, validation and image
   src/main/resources/
     application.yml  # All configuration (Spring, AI, TTS, audio, etc.)
     prompts/         # LLM prompt templates (*.txt with {placeholders})
+    scene-packs/     # Look and catalogue of each game world (pack.yml + images); no code needed
   docker-compose.yml # Infrastructure services
 
 master-foundry/
@@ -127,6 +129,7 @@ npm run watch              # Watch mode
 |---|---|
 | `OPENAI_API_KEY` | OpenAI API access |
 | `OPENAI_PROJECT_ID` | OpenAI project ID (optional; the old `GM-PROJECT` still works) |
+| `SCENE_PACKS_DIR` | Folder with the GM's own scene packs (optional) |
 | `GOOGLE_GENAI_API_KEY` | Google Gemini API access (when enabled) |
 
 ## Important Notes

@@ -2,7 +2,7 @@
   "id": "ai-gm",
   "title": "AI Game Master",
   "description": "An AI-powered Game Master assistant with system-agnostic character/item generation, book ingestion, and session help.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "compatibility": {
     "minimum": "11",
     "verified": "14"
@@ -30,6 +30,7 @@
     "templates/library-panel.hbs",
     "templates/config-panel.hbs",
     "templates/features-panel.hbs",
-    "templates/transcription-panel.hbs"
+    "templates/transcription-panel.hbs",
+    "templates/scene-panel.hbs"
   ]
 }

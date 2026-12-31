@@ -1,0 +1,118 @@
+extends: fantasy
+name: Fantasy 3D
+systems: [dnd5e, pf2e, dungeonworld, dragonbane]
+
+# Props rendered from KayKit 3D models (CC0), except trees, bushes, rocks and pillars; see README.md. What has none keeps the drawing from "fantasy".
+# Floors and walls made by tools/scene-packs/build_textures.py.
+floors:
+  wood: { texture: floors/wood.jpg, cells: 8 }
+  dark_wood: { texture: floors/dark_wood.jpg, cells: 8 }
+  stone: { texture: floors/stone.jpg, cells: 8 }
+  marble: { texture: floors/marble.jpg, cells: 8 }
+  dirt: { texture: floors/dirt.jpg, cells: 8 }
+  cave: { texture: floors/cave.jpg, cells: 8 }
+  sand: { texture: floors/sand.jpg, cells: 8 }
+  snow: { texture: floors/snow.jpg, cells: 8 }
+  grass: { texture: floors/grass.jpg, cells: 8 }
+
+walls:
+  building: { texture: walls/timber.jpg, width: 0.24 }
+  dungeon: { texture: walls/masonry.jpg, width: 0.3 }
+  cave: { texture: walls/rock.jpg, width: 0.36, round: true }
+
+finish: { edges: 0.7, dirt: 0.6, variation: 0.4, worn: dirt }
+
+props:
+  # Same objects as "fantasy", with a new look.
+  table: { images: [props/table-1.png, props/table-2.png, props/table-3.png] }
+  long_table: { images: [props/long_table-1.png, props/long_table-2.png] }
+  bar: { images: [props/bar-1.png, props/bar-2.png] }
+  bed: { images: [props/bed-1.png, props/bed-2.png, props/bed-3.png] }
+  desk: { images: [props/desk-1.png, props/desk-2.png] }
+  bookshelf: { images: [props/bookshelf-1.png, props/bookshelf-2.png] }
+  wardrobe: { images: [props/wardrobe-1.png, props/wardrobe-2.png] }
+  chest: { images: [props/chest-1.png, props/chest-2.png, props/chest-3.png, props/chest-4.png] }
+  barrel: { images: [props/barrel-1.png, props/barrel-2.png, props/barrel-3.png, props/barrel-4.png] }
+  crate: { images: [props/crate-1.png, props/crate-2.png, props/crate-3.png, props/crate-4.png] }
+  rug: { images: [props/rug-1.png, props/rug-2.png, props/rug-3.png] }
+  stairs: { images: [props/stairs-1.png] }
+  pillar: { images: [props/pillar.png] }
+  altar: { images: [props/altar-1.png, props/altar-2.png] }
+  sarcophagus: { images: [props/sarcophagus-1.png, props/sarcophagus-2.png] }
+  well: { images: [props/well-1.png, props/well-2.png] }
+  weapon_rack: { images: [props/weapon_rack-1.png, props/weapon_rack-2.png] }
+  cauldron: { images: [props/cauldron.png] }
+  tent: { images: [props/tent-1.png, props/tent-2.png, props/tent-3.png] }
+  tree: { images: [props/tree-1.png, props/tree-2.png, props/tree-3.png] }
+  rock: { images: [props/rock-1.png, props/rock-2.png, props/rock-3.png, props/rock-4.png, props/rock-5.png] }
+  bush: { images: [props/bush-1.png, props/bush-2.png] }
+  bones: { images: [props/bones-1.png, props/bones-2.png] }
+  debris: { images: [props/debris-1.png] }
+  torch: { images: [props/torch.png] }
+  brazier: { images: [props/brazier.png] }
+  candelabra: { images: [props/candelabra.png] }
+
+  # Home and tavern
+  small_table: { images: [props/small_table-1.png, props/small_table-2.png, props/small_table-3.png], place: corner }
+  stool: { images: [props/stool.png], place: any }
+  chair: { images: [props/chair.png], place: any }
+  bench: { images: [props/bench.png], size: [2, 1], place: center }
+  armchair: { images: [props/armchair-1.png, props/armchair-2.png], place: any }
+  sofa: { images: [props/sofa.png], size: [2, 1], place: wall }
+  double_bed: { images: [props/double_bed-1.png, props/double_bed-2.png], size: [2, 2], place: wall }
+  bedroll: { images: [props/bedroll.png], size: [1, 2], place: any, blocking: false }
+  broken_table: { images: [props/broken_table-1.png, props/broken_table-2.png], size: [2, 2], place: any }
+  kitchen_counter: { images: [props/kitchen_counter-1.png, props/kitchen_counter-2.png], size: [2, 1], place: wall }
+  pantry_shelf: { images: [props/pantry_shelf-1.png, props/pantry_shelf-2.png], size: [2, 1], place: wall }
+
+  # Stores and market
+  food_crate: { images: [props/food_crate-1.png, props/food_crate-2.png, props/food_crate-3.png, props/food_crate-4.png, props/food_crate-5.png, props/food_crate-6.png], place: corner }
+  sacks: { images: [props/sacks-1.png, props/sacks-2.png], place: corner }
+  bucket: { images: [props/bucket-1.png, props/bucket-2.png], place: corner }
+  pallet: { images: [props/pallet.png], place: corner, blocking: false }
+  lumber: { images: [props/lumber.png], size: [2, 1], place: wall }
+  wheelbarrow: { images: [props/wheelbarrow.png], size: [1, 2], place: any }
+  pumpkins: { images: [props/pumpkins-1.png], place: corner }
+
+  # Study and magic
+  alchemy_table: { images: [props/alchemy_table-1.png], size: [2, 1], place: wall }
+  lectern: { images: [props/lectern.png], place: any }
+
+  # Faith and graveyard
+  shrine: { images: [props/shrine.png], place: wall, light: { bright: 1, dim: 4, color: "#ffd08a", animation: torch } }
+  tombstone: { images: [props/tombstone-1.png, props/tombstone-2.png, props/tombstone-3.png], place: any, symmetric: true, rotates: false }
+  open_grave: { images: [props/open_grave.png], size: [2, 2], place: any }
+
+  # Guard room and dungeon
+  wall_shield: { images: [props/wall_shield-1.png, props/wall_shield-2.png], place: wall, blocking: false }
+  target: { images: [props/target.png], place: wall }
+  treasure: { images: [props/treasure-1.png, props/treasure-2.png], place: corner }
+  spike_trap: { images: [props/spike_trap.png], size: [2, 2], place: any, blocking: false }
+  floor_grate: { images: [props/floor_grate.png], size: [2, 2], place: center, blocking: false }
+  rubble: { images: [props/rubble-1.png], size: [2, 1], place: any }
+
+  # Outdoors
+  autumn_tree: { images: [props/autumn_tree-1.png, props/autumn_tree-2.png], size: [2, 2], place: any, cover: true, coverInset: 0.65 }
+  dead_tree: { images: [props/dead_tree.png], size: [2, 2], place: any, cover: true, coverInset: 0.65 }
+  stump: { images: [props/stump-1.png, props/stump-2.png], place: any }
+
+  # Light
+  lantern: { images: [props/lantern.png], place: corner, blocking: false, light: { bright: 3, dim: 6, color: "#ffc16b", animation: torch } }
+
+aliases:
+  lantern: ~
+  rubble: ~
+  tomb: tombstone
+  gravestone: tombstone
+  grave: tombstone
+  hoard: treasure
+  gold: treasure
+  trap: spike_trap
+  grate: floor_grate
+  spellbook: lectern
+  counter: bar
+  sack: sacks
+  shelf: pantry_shelf
+  logs: lumber
+  sleeping_bag: bedroll
+  training_dummy: target

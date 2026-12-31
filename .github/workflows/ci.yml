@@ -74,4 +74,4 @@ jobs:
           cache: npm
           cache-dependency-path: master-foundry/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - run: npm test

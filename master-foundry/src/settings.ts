@@ -96,6 +96,15 @@ export function registerSettings(): void {
         default: DEFAULT_SERVER_URL
     });
 
+    game.settings.register(MODULE_ID, 'scenePack', {
+        name: 'Scene Studio: world pack',
+        hint: 'Id of the pack that gives scenes their look. Empty: chosen from the game system.',
+        scope: 'world',
+        config: true,
+        type: String,
+        default: ''
+    });
+
     game.settings.register(MODULE_ID, 'enableTranscription', {
         name: 'Enable Voice Transcription',
         hint: 'Allow microphone capture and voice transcription during adventure sessions.',

@@ -1,0 +1,68 @@
+# Parts that fit almost any world. Not a world by itself: other packs extend it.
+abstract: true
+name: Base
+
+ground: grass
+floors:
+  wood: { draw: wood }
+  stone: { draw: stone }
+  marble: { draw: marble }
+  dirt: { draw: dirt }
+  grass: { draw: grass }
+  sand: { draw: sand }
+  snow: { draw: snow }
+  cave: { draw: cave }
+defaultFloors: { building: wood, dungeon: stone, cave: cave }
+
+# Environments: building, dungeon, cave and outdoor. The ones not listed use building.
+walls:
+  building: { color: "#4d3a2a", width: 0.2 }
+  dungeon: { color: "#4b484e", width: 0.2 }
+  cave: { color: "#35302c", width: 0.26, round: true }
+
+# size: [along its back, back to front] in cells. place: wall, corner, center or any.
+props:
+  table: { draw: table, size: [2, 2], place: center }
+  long_table: { draw: long_table, size: [4, 2], place: center }
+  bed: { draw: bed, size: [1, 2], place: wall }
+  desk: { draw: desk, size: [2, 1], place: wall }
+  bookshelf: { draw: bookshelf, size: [2, 1], place: wall }
+  wardrobe: { draw: wardrobe, size: [2, 1], place: wall }
+  chest: { draw: chest, place: wall }
+  barrel: { draw: barrel, place: corner }
+  crate: { draw: crate, place: corner }
+  rug: { draw: rug, size: [3, 2], place: center, blocking: false }
+  stairs: { draw: stairs, size: [2, 1], place: wall, blocking: false }
+  statue: { draw: statue, symmetric: true }
+  pillar: { draw: pillar, symmetric: true, cover: true }
+  altar: { draw: altar, size: [2, 1], place: center }
+  sarcophagus: { draw: sarcophagus, size: [1, 2], symmetric: true }
+  cage: { draw: cage, size: [2, 2], place: corner }
+  fountain: { draw: fountain, size: [2, 2], place: center }
+  tent: { draw: tent, size: [2, 2] }
+  tree: { draw: tree, size: [2, 2], cover: true, coverInset: 0.65 }
+  rock: { draw: rock }
+  bush: { draw: bush, blocking: false }
+  pool: { draw: pool, size: [3, 2], blocking: false }
+  bones: { draw: bones, blocking: false }
+  debris: { draw: debris, blocking: false }
+  campfire: { draw: campfire, place: center, light: { bright: 5, dim: 10, color: "#ff8a3c", animation: torch } }
+  candelabra: { draw: candelabra, place: corner, blocking: false, light: { bright: 2, dim: 5, color: "#ffd08a", animation: torch } }
+
+aliases:
+  box: crate
+  shelf: bookshelf
+  shelves: bookshelf
+  column: pillar
+  tomb: sarcophagus
+  coffin: sarcophagus
+  carpet: rug
+  boulder: rock
+  candle: candelabra
+  candles: candelabra
+  rubble: debris
+  fire: campfire
+  bonfire: campfire
+  water: pool
+  pond: pool
+  skeleton: bones

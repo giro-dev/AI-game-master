@@ -30,6 +30,8 @@ weight: 30
 | `GET` | `/api/books/{worldId}` | `BookController` | Llista fonts de coneixement d’un món. |
 | `GET` | `/api/books/status/{bookId}` | `BookController` | Consulta l’estat d’una font. |
 | `DELETE` | `/api/books/{bookId}` | `BookController` | Elimina el registre de la font; no elimina els fragments de l’índex actualment. |
+| `GET` | `/api/scenes/packs` | `SceneController` | Llista els paquets de món i el suggerit per a un sistema. |
+| `POST` | `/api/scenes/generate` | `SceneController` | Genera una escena a partir d’un text, o torna a distribuir un pla existent. |
 | `POST` | `/api/system-profile/snapshot` | `SystemProfileController` | Envia una captura de sistema de Foundry. |
 | `GET` | `/api/system-profile/{systemId}` | `SystemProfileController` | Recupera un perfil de sistema. |
 | `POST` | `/api/system-profile/{systemId}/rebuild` | `SystemProfileController` | Reconstrueix/enriqueix un perfil existent. |

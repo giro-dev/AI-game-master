@@ -1,0 +1,27 @@
+extends: base
+name: Classic fantasy
+setting: >
+  Medieval fantasy. Timber and stone buildings lit by fire; no electricity, engines or modern objects.
+
+lights: { building: torch, dungeon: torch, cave: glowing_mushrooms, outdoor: brazier }
+
+props:
+  bar: { draw: bar, size: [4, 1], place: wall }
+  weapon_rack: { draw: weapon_rack, size: [2, 1], place: wall }
+  anvil: { draw: anvil }
+  throne: { draw: throne, place: wall }
+  well: { draw: well, size: [2, 2], place: center }
+  cart: { draw: cart, size: [2, 1] }
+  hearth: { draw: hearth, size: [2, 1], place: wall, light: { bright: 4, dim: 8, color: "#ff9b45", animation: torch } }
+  brazier: { draw: brazier, symmetric: true, light: { bright: 4, dim: 8, color: "#ff9b45", animation: torch } }
+  cauldron: { draw: cauldron, light: { bright: 1, dim: 3, color: "#8ee06a", animation: fog } }
+  torch: { draw: torch, place: wall, blocking: false, mounted: true, light: { bright: 4, dim: 8, color: "#ffa04d", animation: torch } }
+  glowing_mushrooms: { draw: glowing_mushrooms, place: corner, blocking: false, light: { bright: 1, dim: 4, color: "#6fd6c4", animation: pulse } }
+
+aliases:
+  fireplace: hearth
+  counter: bar
+  bar_counter: bar
+  lantern: torch
+  wagon: cart
+  mushrooms: glowing_mushrooms
