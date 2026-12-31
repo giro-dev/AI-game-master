@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agiro.masterserver.dto.CharacterBlueprintDto;
 import dev.agiro.masterserver.dto.CreateCharacterRequest;
 import dev.agiro.masterserver.dto.CreateCharacterResponse;
+import dev.agiro.masterserver.dto.ItemCatalogDto;
 import dev.agiro.masterserver.dto.ReferenceCharacterDto;
 import dev.agiro.masterserver.dto.SystemProfileDto;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,7 @@ import dev.agiro.masterserver.util.ParallelCalls;
 import java.util.*;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Specialized agent for generating items for a character based on its
@@ -29,6 +31,7 @@ public class ItemGenerationAgent {
     private final SystemProfileService systemProfileService;
     private final SystemAwarePromptBuilder promptBuilder;
     private final RAGService ragService;
+    private final ItemSelectionAgent itemSelectionAgent;
 
     private static final String FALLBACK_ITEMS_PROMPT = """
             You are an expert at creating items for tabletop RPG characters.
@@ -42,6 +45,7 @@ public class ItemGenerationAgent {
                                SystemProfileService systemProfileService,
                                SystemAwarePromptBuilder promptBuilder,
                                RAGService ragService,
+                               ItemSelectionAgent itemSelectionAgent,
                                ModelRoutingService modelRoutingService) {
         this.chatClient = chatClientBuilder
                 .defaultOptions(modelRoutingService.optionsFor("item-generator"))
@@ -50,12 +54,39 @@ public class ItemGenerationAgent {
         this.systemProfileService = systemProfileService;
         this.promptBuilder = promptBuilder;
         this.ragService = ragService;
+        this.itemSelectionAgent = itemSelectionAgent;
     }
 
+    /**
+     * Items of the types that the compendia offer are chosen from there; only the rest are written from scratch.
+     */
     public List<CreateCharacterResponse.ItemDto> generateItems(
             Map<String, Object> coreConcept,
+            Map<String, Object> systemData,
             CreateCharacterRequest request,
             String language) throws Exception {
+
+        ItemCatalogDto catalog = request.getItemCatalog();
+        if (catalog == null || catalog.lists() == null || catalog.lists().isEmpty()) {
+            return writeItems(coreConcept, request, language, Set.of());
+        }
+        Set<String> offered = catalog.lists().stream().map(ItemCatalogDto.ItemList::type).collect(Collectors.toSet());
+        Future<List<CreateCharacterResponse.ItemDto>> chosen = ParallelCalls.submit(() -> ParallelCalls.withRetry(
+                () -> itemSelectionAgent.select(coreConcept, systemData, request, language)));
+        List<CreateCharacterResponse.ItemDto> written = writeItems(coreConcept, request, language, offered);
+
+        List<CreateCharacterResponse.ItemDto> items = new ArrayList<>(ParallelCalls.await(chosen));
+        log.info("Chose {} items from the compendia", items.size());
+        written.stream().filter(item -> !offered.contains(item.getType())).forEach(items::add);
+        return items;
+    }
+
+    /** @param offered item types that are already covered */
+    private List<CreateCharacterResponse.ItemDto> writeItems(
+            Map<String, Object> coreConcept,
+            CreateCharacterRequest request,
+            String language,
+            Set<String> offered) throws Exception {
 
         String systemId = request.getBlueprint().getSystemId();
         var refOpt = request.getReferenceCharacter() != null
@@ -77,13 +108,14 @@ public class ItemGenerationAgent {
         // Detect required (character-definition) item types from the reference character.
         // In systems like Hitos every character MUST have skills (habilidad), traits (rasgo),
         // etc. as embedded items — they are NOT optional equipment.
-        List<String> requiredItemTypes = extractRequiredItemTypes(refOpt);
+        List<String> requiredItemTypes = extractRequiredItemTypes(refOpt).stream().filter(type -> !offered.contains(type)).toList();
         log.info("Required CDI types from reference '{}': {}",
                 refOpt.map(ReferenceCharacterDto::getLabel).orElse("none"), requiredItemTypes);
 
         // Equipment = blueprint item types NOT already covered by CDI types
         List<CharacterBlueprintDto.ItemTypeDto> equipmentTypes = filterEquipmentTypes(
-                request.getBlueprint().getAvailableItems(), requiredItemTypes);
+                request.getBlueprint().getAvailableItems(),
+                Stream.concat(requiredItemTypes.stream(), offered.stream()).toList());
 
         // RAG context scoped to equipment types only (CDIs come from the reference)
         String itemContext = buildRagContext(equipmentTypes, systemId);
@@ -101,7 +133,8 @@ public class ItemGenerationAgent {
             final ReferenceCharacterDto ref = refOpt.get();
             log.info("Pass A — generating {} required CDI type(s) (async)", requiredItemTypes.size());
             passAFuture = ParallelCalls.submit(
-                    () -> generateRequiredItems(coreConcept, request, language, ref, requiredItemTypes, profile));
+                    () -> ParallelCalls.withRetry(
+                            () -> generateRequiredItems(coreConcept, request, language, ref, requiredItemTypes, profile)));
         }
 
         if (runPassB) {
@@ -127,7 +160,7 @@ public class ItemGenerationAgent {
         }
 
         // ── Fallback: no reference and no equipment filtered — legacy path ─
-        if (allItems.isEmpty() && hasBlueprint) {
+        if (allItems.isEmpty() && hasBlueprint && offered.isEmpty()) {
             log.info("Falling back to legacy single-pass item generation");
             allItems.addAll(generateLegacyItems(coreConcept, request, language, profile,
                     hasReference ? refOpt.get() : null, itemContext));

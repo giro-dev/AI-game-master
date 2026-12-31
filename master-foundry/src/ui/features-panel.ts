@@ -373,8 +373,7 @@ export class FeaturesPanel {
         if (!npc) return;
 
         const ext = game.aiGM?.blueprintGenerator?.schemaExtractor;
-        const actorTypes: string[] = ext?.getActorTypes() ?? ['character'];
-        const actorType = actorTypes.includes('npc') ? 'npc' : actorTypes[0];
+        const actorType: string = ext?.getActorTypes().includes('npc') ? 'npc' : ext?.getDefaultActorType();
 
         const promptParts = [`Crea un NPC anomenat "${npc.name}" per a una aventura de rol.`];
         if (npc.personality) promptParts.push(`Personalitat: ${npc.personality}`);
@@ -389,36 +388,15 @@ export class FeaturesPanel {
             if (game.aiGM.postProcessor) blueprint = game.aiGM.postProcessor.enhanceBlueprint(blueprint);
 
             const { CharacterGenerationService } = await import('../services/character-generation-service.js');
-            const { CharacterDataSanitizer } = await import('../utils/character-data-sanitizer.js');
+            const { importActor } = await import('../services/actor-importer.js');
             const charService = new CharacterGenerationService(getServerUrl);
             const sessionId: string | null = game.aiGM?.wsClient?.getSessionId() ?? null;
             const request = charService.buildRequest({ prompt, actorType, blueprint, language: 'ca', sessionId });
             const charData = await charService.generateCharacter(request);
-            const sanitized = CharacterDataSanitizer.sanitize(charData);
-            if (!sanitized) throw new Error('Character generation returned empty data');
-
-            const actorName = sanitized.actor?.name || npc.name;
-            const aiSystemData = sanitized.actor?.system ?? {};
-
-            const minimalActor = await (Actor as any).create({
-                name: actorName, type: actorType,
-                img: sanitized.actor?.img || 'icons/svg/mystery-man.svg'
-            });
-            if (!minimalActor) throw new Error('Actor creation failed');
-
-            if (Object.keys(aiSystemData).length > 0) {
-                const existingSystem = (minimalActor as any).system ?? {};
-                const flatUpdate: Record<string, any> = {};
-                this._flattenStructureAware(aiSystemData, 'system', flatUpdate, existingSystem);
-                await minimalActor.update(flatUpdate);
-            }
-
-            if (sanitized.items?.length) {
-                await minimalActor.createEmbeddedDocuments('Item', sanitized.items);
-            }
+            const { actor } = await importActor(charData, actorType, ext, game.aiGM.skillRegistry?.getFieldAliases());
 
             ui.notifications.info(`NPC "${npc.name}" creat com a actor!`);
-            minimalActor.sheet.render(true);
+            actor.sheet.render(true);
         } catch (e: any) {
             console.error('[AI-GM FeaturesPanel] Adventure NPC creation failed:', e);
             ui.notifications.error(`Error creant NPC: ${e?.message ?? e}`);
@@ -843,25 +821,5 @@ export class FeaturesPanel {
             combat: null,
             lastRoll: this.lastAdventureRoll
         };
-    }
-
-    private _flattenStructureAware(
-        obj: Record<string, any>, prefix: string,
-        result: Record<string, any>, template: any
-    ): void {
-        for (const [key, value] of Object.entries(obj)) {
-            const path = prefix ? `${prefix}.${key}` : key;
-            const tplValue = template?.[key];
-            if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-                this._flattenStructureAware(value, path, result, tplValue ?? {});
-            } else if (
-                (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') &&
-                tplValue && typeof tplValue === 'object' && !Array.isArray(tplValue) && 'value' in tplValue
-            ) {
-                result[`${path}.value`] = value;
-            } else {
-                result[path] = value;
-            }
-        }
     }
 }

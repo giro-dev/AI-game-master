@@ -296,7 +296,7 @@ export class SystemSnapshotCollector {
     private _collectTemplateData(): any {
         const templateData: Record<string, any> = {};
 
-        // v14+: Collect TypeDataModel schema info from CONFIG.*.dataModels
+        // Collect TypeDataModel schema info from CONFIG.*.dataModels
         if (CONFIG.Actor?.dataModels) {
             const actorDataModels: Record<string, any> = {};
             for (const [type, model] of Object.entries(CONFIG.Actor.dataModels)) {
@@ -337,15 +337,9 @@ export class SystemSnapshotCollector {
             }
         }
 
-        // Legacy: game.system.template (deprecated in v12+)
-        if (game.system?.template) {
-            if (game.system.template.Actor) {
-                templateData.actorTemplate = this._safeSerialize(game.system.template.Actor, 3);
-            }
-            if (game.system.template.Item) {
-                templateData.itemTemplate = this._safeSerialize(game.system.template.Item, 3);
-            }
-        }
+        // Systems with a template.json: their default values, as Foundry 14 exposes them
+        templateData.actorTemplate = this._safeSerialize(game.model?.Actor ?? {}, 4);
+        templateData.itemTemplate = this._safeSerialize(game.model?.Item ?? {}, 4);
 
         return templateData;
     }

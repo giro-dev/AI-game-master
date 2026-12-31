@@ -8,6 +8,7 @@
 import type {
     CharacterData,
     GenerationRequest,
+    ItemCatalog,
     ValidationResult,
     CharacterBlueprint
 } from '../types/index.js';
@@ -19,6 +20,8 @@ interface RequestParams {
     language: string;
     sessionId?: string | null;
     worldId?: string | null;
+    generatePortrait?: boolean;
+    itemCatalog?: ItemCatalog | null;
     referenceCharacter?: {
         systemId: string;
         actorType: string;
@@ -78,6 +81,8 @@ export class CharacterGenerationService {
             language: params.language || 'en',
             sessionId: params.sessionId || undefined,
             worldId: params.worldId || undefined,
+            generatePortrait: params.generatePortrait ?? false,
+            itemCatalog: params.itemCatalog || undefined,
             referenceCharacter: params.referenceCharacter || undefined
         };
     }

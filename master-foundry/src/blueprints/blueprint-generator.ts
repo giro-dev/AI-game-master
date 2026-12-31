@@ -154,6 +154,8 @@ export class BlueprintGenerator {
             if (field.min !== undefined) simplified.min = field.min;
             if (field.max !== undefined) simplified.max = field.max;
             if (field.choices) simplified.choices = field.choices;
+            if (field.integer) simplified.integer = true;
+            if (field.element) simplified.element = field.element;
 
             return simplified;
         });

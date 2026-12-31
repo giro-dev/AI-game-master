@@ -2,9 +2,9 @@
   "id": "ai-gm",
   "title": "AI Game Master",
   "description": "An AI-powered Game Master assistant with system-agnostic character/item generation, book ingestion, and session help.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "compatibility": {
-    "minimum": "11",
+    "minimum": "14",
     "verified": "14"
   },
   "authors": [

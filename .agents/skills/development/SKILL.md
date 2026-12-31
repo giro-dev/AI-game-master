@@ -9,14 +9,14 @@ description: Development workflow for the AI Game Master project. Covers buildin
 
 - Java 21 (Eclipse Temurin recommended)
 - Node.js 18+ and npm
-- Docker and Docker Compose (for PostgreSQL, OpenSearch, Whisper, Piper)
+- Docker and Docker Compose (for PostgreSQL, Whisper, Piper)
 - Environment variables: `OPENAI_API_KEY`, optionally `GOOGLE_GENAI_API_KEY`
 
 ## Backend (master-server)
 
 ### Setup & Run
 1. Navigate to `master-server/`
-2. Run `./gradlew bootRun` — this auto-starts Docker Compose services (PostgreSQL, OpenSearch, etc.)
+2. Run `./gradlew bootRun` — this auto-starts Docker Compose services (PostgreSQL, Whisper, etc.)
 3. Server starts on port 8080 by default
 
 ### Build
@@ -57,9 +57,7 @@ Docker Compose (`master-server/docker-compose.yml`) provides:
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| PostgreSQL | 5432 | Game state persistence (user: `gamemaster`, pass: `gamemaster`, db: `gamemaster`) |
-| OpenSearch | 9200 | Vector store for RAG |
-| OpenSearch Dashboards | 5601 | OpenSearch UI |
+| PostgreSQL | 5432 | Game state and RAG vectors via pgvector (user: `gamemaster`, pass: `gamemaster`, db: `gamemaster`) |
 | Whisper | 9300 | Speech-to-text |
 | Piper TTS | 10200 | Text-to-speech (Wyoming protocol) |
 

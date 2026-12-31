@@ -10,9 +10,7 @@ Spring Boot arrenca automàticament els serveis definits a `master-server/docker
 
 | Servei | Port publicat | Notes |
 |---|---:|---|
-| PostgreSQL 17 | `5432` | Base `gamemaster`; dades en volum. |
-| OpenSearch 2.19.1 | `9200`, `9600` | Vector store; seguretat desactivada a Compose. |
-| OpenSearch Dashboards 2.19.1 | `5601` | Interfície de diagnòstic. |
+| PostgreSQL 17 + pgvector | `5432` | Base `gamemaster` (estat i vectors); dades en volum. |
 | faster-whisper-server | `9300 → 8000` | Imatge `latest-cuda`; reserva GPU NVIDIA. |
 | Wyoming Piper | `10200` | Configurat amb la veu `ca_ES-upc_ona-medium` a Compose. |
 

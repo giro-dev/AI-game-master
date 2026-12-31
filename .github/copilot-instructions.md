@@ -3,8 +3,8 @@
 > For project overview and full conventions, see [AGENTS.md](../AGENTS.md) in the project root.
 
 ## Tech Stack
-- **Backend:** Java 21, Spring Boot 3.5, Spring AI 1.1, Gradle, Lombok, PostgreSQL, OpenSearch
-- **Frontend:** TypeScript (strict), Foundry VTT v12 module, ES2020
+- **Backend:** Java 21, Spring Boot 3.5, Spring AI 1.1, Gradle, Lombok, PostgreSQL + pgvector
+- **Frontend:** TypeScript (strict), Foundry VTT v14 module, ES2020
 
 ## Conventions
 - Use Lombok annotations (`@Data`, `@Builder`, `@Getter`, `@Setter`) for Java classes.

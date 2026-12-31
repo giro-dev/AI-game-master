@@ -56,7 +56,6 @@ public class RollDecisionService {
                                WorldStateDto worldState) {
         FilterExpressionBuilder b = new FilterExpressionBuilder();
         SearchRequest.Builder searchBuilder = SearchRequest.builder()
-                .similarityThreshold(0.4d)
                 .topK(4);
         if (gameSystem != null && !gameSystem.isBlank()) {
             searchBuilder.filterExpression(b.eq("foundry_system", gameSystem).build());

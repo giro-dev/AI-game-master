@@ -6,11 +6,11 @@ weight: 50
 
 La **Biblioteca** accepta PDFs i compendis de Foundry. En tots dos casos el panell envia el context del sistema de joc i del món; en el cas d’un PDF també es pot indicar el títol. La ingestió del llibre és asíncrona i el panell mostra l’estat i el progrés per WebSocket.
 
-Des de la llista pots consultar les fonts d’un món i esborrar-ne el registre. **La implementació actual no elimina els fragments del vector store en esborrar una font**; el codi ho deixa indicat com una tasca pendent. Els compendis es serialitzen a partir de les entrades disponibles abans de trametre’ls.
+Des de la llista pots consultar les fonts d’un món i esborrar-les; esborrar-ne una també n’elimina els fragments indexats. Tornar a importar un compendi, o un PDF amb el mateix fitxer i títol, substitueix la versió anterior quan la nova ja s’ha desat: si la importació falla, es conserva l’antiga. Els compendis es serialitzen a partir de les entrades disponibles abans de trametre’ls.
 
 ## Com aprofita el contingut la IA?
 
-Els documents es tallen en fragments, classifiquen per tipus i indexen a OpenSearch. Els agents poden recuperar regles, creació de personatges, objectes, conjurs, bestiari i altres continguts segons el flux. La ingestió també pot extreure entitats estructurades per fer-les cercables.
+Els documents es tallen en fragments, classifiquen per tipus i indexen a PostgreSQL (pgvector). Els agents poden recuperar regles, creació de personatges, objectes, conjurs, bestiari i altres continguts segons el flux. La ingestió també pot extreure entitats estructurades per fer-les cercables.
 
 ## Perfil del sistema i habilitats
 

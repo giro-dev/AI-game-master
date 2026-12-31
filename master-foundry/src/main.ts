@@ -290,42 +290,13 @@ Hooks.on('getSceneControlButtons', (controls: any) => {
         },
     };
 
-    // v13+/v14: controls is a Record<string, SceneControl> (object with named keys)
-    if (controls && typeof controls === 'object' && !Array.isArray(controls)) {
-        if (!controls['ai-gm']) {
-            controls['ai-gm'] = {
-                name: 'ai-gm',
-                title: 'AI Game Master',
-                icon: 'fa-solid fa-hat-wizard',
-                visible: true,
-                tools: objectTools
-            };
-        }
-        return;
-    }
-
-    // v11/v12: controls is an Array
-    if (!Array.isArray(controls)) return;
-
-    if (!controls.find((c: any) => c.name === 'ai-gm')) {
-        const legacyTools: any[] = [];
-        if (canUseGenerator)     legacyTools.push({ name: 'ai-gm-generator',    title: 'Generator',     icon: 'fas fa-magic',      button: true, onClick: () => openApp(game.aiGM?.generateApp) });
-        if (isGM)                legacyTools.push({ name: 'ai-gm-scenes',       title: 'Scene Studio',  icon: 'fas fa-map',        button: true, onClick: () => openApp(game.aiGM?.sceneApp) });
-        if (canUseChat)          legacyTools.push({ name: 'ai-gm-chat',         title: 'Chat',          icon: 'fas fa-comments',   button: true, onClick: () => openApp(game.aiGM?.sessionApp) });
-        if (canUseLibrary)       legacyTools.push({ name: 'ai-gm-library',      title: 'Library',       icon: 'fas fa-book',       button: true, onClick: () => openApp(game.aiGM?.libraryApp) });
-        if (canUseConfig)        legacyTools.push({ name: 'ai-gm-configuration',title: 'Configuration', icon: 'fas fa-cogs',       button: true, onClick: () => openApp(game.aiGM?.configApp) });
-        if (canUseGameDirector)  legacyTools.push({ name: 'ai-gm-game-director',title: 'Game Director', icon: 'fas fa-dragon',     button: true, onClick: () => openApp(game.aiGM?.featuresApp) });
-        if (canUseTranscription) legacyTools.push({ name: 'ai-gm-transcription',title: 'Transcription', icon: 'fas fa-microphone', button: true, onClick: () => openApp(game.aiGM?.transcriptionApp) });
-
-        controls.push({
-            name: 'ai-gm',
-            title: 'AI Game Master',
-            icon: 'fas fa-hat-wizard',
-            visible: true,
-            tools: legacyTools,
-            activeTool: 'ai-gm-generator'
-        });
-    }
+    controls['ai-gm'] ??= {
+        name: 'ai-gm',
+        title: 'AI Game Master',
+        icon: 'fa-solid fa-hat-wizard',
+        visible: true,
+        tools: objectTools
+    };
 });
 
 /* ===================================================================== */

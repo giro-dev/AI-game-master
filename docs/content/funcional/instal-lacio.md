@@ -13,13 +13,13 @@ cd master-server
 ./gradlew bootRun
 ```
 
-La configuració de Spring activa Docker Compose en arrencar l’aplicació (`spring.docker.compose.enabled: true`) i utilitza `docker-compose.yml` per iniciar PostgreSQL, OpenSearch, Whisper i Piper. Les imatges de veu es poden descarregar en el primer ús.
+La configuració de Spring activa Docker Compose en arrencar l’aplicació (`spring.docker.compose.enabled: true`) i utilitza `docker-compose.yml` per iniciar PostgreSQL, Whisper i Piper. Les imatges de veu es poden descarregar en el primer ús.
 
 La configuració llegeix aquestes variables d’entorn: `OPENAI_API_KEY` (clau d’OpenAI), `OPENAI_PROJECT_ID` (projecte associat a embeddings d’OpenAI) i `GOOGLE_GENAI_API_KEY` (configuració de Gemini). Consulta [Desplegament i desenvolupament](../../tecnica/desplegament-desenvolupament/) per a serveis, ports i ordres de desenvolupament.
 
 ## Mòdul de Foundry
 
-Instal·la el directori del mòdul `master-foundry` a Foundry VTT, o bé crea un enllaç des del directori de mòduls a aquest directori. El manifest declara l’identificador `ai-gm` i compatibilitat mínima amb Foundry 11 i verificada fins a la 14.
+Instal·la el directori del mòdul `master-foundry` a Foundry VTT, o bé crea un enllaç des del directori de mòduls a aquest directori. El manifest declara l’identificador `ai-gm` i compatibilitat només amb Foundry 14, que necessita Node.js 24 o posterior.
 
 Un cop activat el mòdul, obre la configuració del mòdul **AI Game Master** i defineix l’URL del servidor. El valor inicial és `http://localhost:8080`; si el servidor és en un altre host, substitueix-lo per la seva URL accessible des de Foundry.
 

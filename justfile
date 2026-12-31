@@ -135,13 +135,13 @@ init:
 # First-time setup: create .env, install Foundry deps and build the server.
 setup: init server-build
 
-# ── Infrastructure (PostgreSQL / OpenSearch) ──────────────────────────────
+# ── Infrastructure (PostgreSQL) ──────────────────────────────
 
-# Start PostgreSQL, OpenSearch and Dashboards (not Whisper/Piper: only voice needs them).
+# Start PostgreSQL (not Whisper/Piper: only voice needs them).
 infra-up:
     #!/usr/bin/env bash
     set -euo pipefail
-    docker compose -f "{{ compose_file }}" up -d postgres opensearch opensearch-dashboards
+    docker compose -f "{{ compose_file }}" up -d postgres
 
     echo "Waiting for PostgreSQL..."
     pg_ready=0
@@ -160,28 +160,15 @@ infra-up:
         exit 1
     fi
 
-    echo "Waiting for OpenSearch..."
-    for _ in $(seq 1 120); do
-        if curl -fsS http://localhost:9200 >/dev/null 2>&1; then
-            echo "OpenSearch is ready."
-            exit 0
-        fi
-        sleep 1
-    done
-
-    echo "OpenSearch did not become ready in 120s." >&2
-    docker compose -f "{{ compose_file }}" ps >&2
-    exit 1
-
 # Stop infrastructure containers, keeping their volumes.
 infra-down:
     @docker compose -f "{{ compose_file }}" down
 
-# Stop infrastructure and DELETE PostgreSQL/OpenSearch data volumes.
+# Stop infrastructure and DELETE the data volumes.
 infra-reset:
     #!/usr/bin/env bash
     set -euo pipefail
-    read -r -p "This deletes PostgreSQL/OpenSearch volumes. Continue? [y/N] " answer
+    read -r -p "This deletes all data volumes, PostgreSQL included. Continue? [y/N] " answer
     if [[ ! "$answer" =~ ^[Yy]$ ]]; then
         echo "Cancelled."
         exit 1
@@ -195,18 +182,6 @@ infra-status:
 # Follow infrastructure logs.
 infra-logs:
     @docker compose -f "{{ compose_file }}" logs -f --tail=200
-
-# Create the legacy OpenSearch indices used by the server.
-opensearch-indices:
-    @bash "{{ server_dir }}/setup-opensearch-indices.sh"
-
-# Show OpenSearch cluster health.
-os-health:
-    @curl -fsS "http://localhost:9200/_cluster/health?pretty"
-
-# List OpenSearch indices.
-os-indices:
-    @curl -fsS "http://localhost:9200/_cat/indices?v"
 
 # Open a psql shell in the PostgreSQL container.
 db-shell:
@@ -408,8 +383,14 @@ up: infra-up foundry-install foundry-build foundry-link
         exit 1
     fi
 
-    tmux kill-session -t gm-server 2>/dev/null || true
-    tmux kill-session -t gm-foundry 2>/dev/null || true
+    "{{ just_executable() }}" stop
+    # Anything still answering is not ours, and would pass for the new process.
+    for url in "{{ server_url }}" http://localhost:30000; do
+        if curl -s -m 5 -o /dev/null "$url"; then
+            echo "Another program is already answering at $url. Stop it and run 'just up' again." >&2
+            exit 1
+        fi
+    done
 
     tmux new-session -d -s gm-server -c "{{ project_dir }}" \
         "'{{ just_executable() }}' server"
@@ -425,20 +406,43 @@ up: infra-up foundry-install foundry-build foundry-link
     echo "Attach:  just attach-server | just attach-foundry"
     echo "Stop:    just stop"
 
-# Stop the tmux-managed server and Foundry sessions.
+# Print the process ids of this project's server and Foundry, however they were started.
+_app-pids:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    for pid in $(pgrep -u "$(id -u)" -f 'dev\.agiro\.masterserver\.MasterServerApplication'); do
+        [ "$(readlink "/proc/$pid/cwd")" = "$(realpath "{{ server_dir }}")" ] && echo "$pid"
+    done
+    for pid in $(pgrep -u "$(id -u)" -f 'main\.js$'); do
+        tr '\0' '\n' 2>/dev/null < "/proc/$pid/environ" | grep -qxF "FOUNDRY_VTT_DATA_PATH={{ foundry_data }}" && echo "$pid"
+    done
+    exit 0
+
+# Stop the server and Foundry, including the ones left running outside tmux.
 stop:
     #!/usr/bin/env bash
     set -uo pipefail
+    # The Gradle daemon owns the server's JVM, so closing its tmux session is not enough.
+    pids=$("{{ just_executable() }}" _app-pids)
     tmux kill-session -t gm-server 2>/dev/null || true
     tmux kill-session -t gm-foundry 2>/dev/null || true
-    echo "Stopped gm-server and gm-foundry sessions."
+    [ -n "$pids" ] && kill $pids 2>/dev/null
+    for _ in $(seq 1 30); do
+        pids=$("{{ just_executable() }}" _app-pids)
+        if [ -z "$pids" ]; then
+            echo "Stopped the server and Foundry."
+            exit 0
+        fi
+        sleep 1
+    done
+    echo "Still running after 30s: "$pids". Force them with: kill -9 "$pids >&2
+    exit 1
 
-# Stop tmux sessions and infrastructure containers.
+# Stop the server, Foundry and the infrastructure containers.
 down:
     #!/usr/bin/env bash
     set -euo pipefail
-    tmux kill-session -t gm-server 2>/dev/null || true
-    tmux kill-session -t gm-foundry 2>/dev/null || true
+    "{{ just_executable() }}" stop
     docker compose -f "{{ compose_file }}" down
     echo "Stopped application sessions and infrastructure."
 

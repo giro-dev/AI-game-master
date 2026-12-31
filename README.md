@@ -11,7 +11,7 @@ Assistent de direcció de joc amb IA per a **Foundry VTT**: generació de person
 ## Arrencada ràpida
 
 ```bash
-# Backend: arrenca també PostgreSQL, OpenSearch, Whisper i Piper amb Docker Compose
+# Backend: arrenca també PostgreSQL, Whisper i Piper amb Docker Compose
 export OPENAI_API_KEY=...
 export OPENAI_PROJECT_ID=...   # opcional
 cd master-server && ./gradlew bootRun
@@ -29,7 +29,7 @@ Enllaça `master-foundry/` a `Data/modules/ai-gm` de Foundry, activa el mòdul i
 ## Tests
 
 ```bash
-cd master-server && ./gradlew test    # necessita PostgreSQL i OpenSearch en marxa
+cd master-server && ./gradlew test    # necessita PostgreSQL (amb pgvector) en marxa
 cd master-foundry && npm test
 ```
 

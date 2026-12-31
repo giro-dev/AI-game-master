@@ -56,3 +56,5 @@ interface AiGmNamespace {
     /** Legacy: open the popup that matches the given tab name. */
     open(tab?: string): void;
 }
+
+declare function fromUuid(uuid: string): Promise<any>;

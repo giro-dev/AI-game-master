@@ -43,13 +43,13 @@ spring:
           options:
             model: gemini-embedding-001
     vectorstore:
-      opensearch:
-        uris: http://localhost:9200
-        index-name: vector-store
+      pgvector:
         initialize-schema: true
         dimensions: 1536
-        similarity: cosinesimil
-        use-approximate-knn: true
+        distance-type: COSINE_DISTANCE
+        # Exact search: every query filters by system/world, and an HNSW index filters after
+        # searching, so it can return fewer than topK. Fast enough for tens of thousands of chunks.
+        index-type: NONE
 
   servlet:
     multipart:
@@ -57,6 +57,10 @@ spring:
       max-request-size: 50MB
 
 game-master:
+  portraits:
+    model: ${PORTRAIT_MODEL:gpt-image-2.6-flare}
+    quality: medium
+    size: 1024
   scenes:
     # Folder with your own world packs (one subfolder per pack, with its pack.yml). Optional.
     packs-dir: ${SCENE_PACKS_DIR:}
@@ -68,15 +72,15 @@ game-master:
     state-verification-enabled: false
     operations:
       intent-classifier:
-        preferred-model: gpt-4.1-nano
-        fallback-model: gpt-4.1-mini
+        preferred-model: gpt-4.1-mini
+        fallback-model: gpt-4.1
         temperature: 0.0
         expected-format: json
         max-tokens: 256
         latency-budget-ms: 2000
       roll-decision:
-        preferred-model: gpt-4.1-nano
-        fallback-model: gpt-4.1-mini
+        preferred-model: gpt-4.1-mini
+        fallback-model: gpt-4.1
         temperature: 0.0
         expected-format: json
         max-tokens: 512
@@ -123,9 +127,17 @@ game-master:
         expected-format: json
         max-tokens: 2048
         latency-budget-ms: 15000
-      entity-extractor:
-        preferred-model: gpt-4.1-nano
+      item-selector:
+        # The mini model makes up the rules for spending points
+        preferred-model: gpt-4.1
         fallback-model: gpt-4.1-mini
+        temperature: 0.4
+        expected-format: json
+        max-tokens: 4096
+        latency-budget-ms: 30000
+      entity-extractor:
+        preferred-model: gpt-4.1-mini
+        fallback-model: gpt-4.1
         temperature: 0.1
         expected-format: json
         max-tokens: 1024

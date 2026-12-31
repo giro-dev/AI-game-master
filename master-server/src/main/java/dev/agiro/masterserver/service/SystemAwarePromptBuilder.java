@@ -129,7 +129,13 @@ public class SystemAwarePromptBuilder {
 
         prompt.append("CRITICAL RULES:\n");
         prompt.append("- Fill EVERY field in the list\n");
-        prompt.append("- Respect field types: \"string\" for text, \"number\" for integers, \"resource\" for numbers\n");
+        prompt.append("""
+            - "string" and "html" are text, "number" is a plain number (whole when "integer" is true), "boolean" is true or false
+            - "array" is a JSON list whose entries look like "element"; "any" is a number or a short text, whichever the system uses
+            - Answer null for an "any" field (a formula, a temporary or derived value...) unless you know what this system keeps there
+            - When a field has "choices", answer with one of them exactly as written
+            - Return the "default" unchanged for technical fields that do not describe the character (switches, modes, module names, formats)
+            """);
         prompt.append("- Respect min/max values strictly for each field\n");
 
         // Add system-specific constraints with explicit mathematical instructions
@@ -177,7 +183,7 @@ public class SystemAwarePromptBuilder {
         prompt.append("- Use the character concept to inform your choices\n\n");
 
         prompt.append("RESPONSE FORMAT:\n");
-        prompt.append("Respond ONLY with valid JSON - a flat object with field paths as keys:\n");
+        prompt.append("Respond ONLY with valid JSON - a flat object whose keys are the field paths exactly as given:\n");
         prompt.append("{\n  \"system.field.path\": value,\n  ...\n}\n\n");
         prompt.append("Language: ").append(language).append("\n");
 
@@ -375,6 +381,13 @@ public class SystemAwarePromptBuilder {
 
             ctx.append("Type \"").append(type).append("\" — generate EXACTLY ").append(count)
                     .append(" item(s)\n");
+
+            String names = examples.stream().map(item -> String.valueOf(item.get("name"))).collect(Collectors.joining(", "));
+            if (!names.isEmpty()) {
+                ctx.append("  Names in the reference: ").append(names).append("\n");
+                ctx.append("  If they are the system's standard list (skills, for example) keep these exact names; ")
+                        .append("if they are personal to that character, invent new ones.\n");
+            }
 
             if (!examples.isEmpty()) {
                 ctx.append("  Structural example (use same field names and value types):\n");

@@ -8,14 +8,11 @@ import dev.agiro.masterserver.dto.WebSocketMessage;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.opensearch.client.opensearch.OpenSearchClient;
-import org.opensearch.client.opensearch.core.SearchRequest;
-import org.opensearch.client.opensearch.core.SearchResponse;
-import org.opensearch.client.opensearch.core.search.Hit;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +29,7 @@ import java.util.stream.Collectors;
  *   <li>Table detection &amp; markdown conversion</li>
  *   <li>AI classification (rules, character_creation, item_definition, …)</li>
  *   <li>Entity extraction (structured JSON from entity-bearing chunks)</li>
- *   <li>Enrich metadata &amp; store in OpenSearch</li>
+ *   <li>Enrich metadata &amp; store in the vector store (PostgreSQL + pgvector)</li>
  * </ol>
  * Runs asynchronously and reports progress via WebSocket.
  */
@@ -47,7 +44,7 @@ public class IngestionPipeline {
     private final VectorStore vectorStore;
     private final WebSocketController webSocketController;
     private final dev.agiro.masterserver.service.SystemProfileService systemProfileService;
-    private final OpenSearchClient openSearchClient;
+    private final JdbcTemplate jdbcTemplate;
 
     /** In-memory book registry (replace with a persistent store if needed) */
     private final Map<String, BookDto> bookRegistry = new ConcurrentHashMap<>();
@@ -154,6 +151,7 @@ public class IngestionPipeline {
 
         } catch (Exception e) {
             log.error("[{}] Ingestion failed", book.getBookId(), e);
+            discardPartialImport(book);
             book.setStatus("FAILED");
             sendProgress(sessionId, IngestionEvent.builder()
                     .bookId(book.getBookId()).worldId(worldId).status("FAILED").progress(100)
@@ -237,6 +235,7 @@ public class IngestionPipeline {
             completeStructuredIngestion(book, request.getSessionId(), foundrySystem, classifiedChunks, entityDocs);
         } catch (Exception e) {
             log.error("[{}] Compendium ingestion failed", book.getBookId(), e);
+            discardPartialImport(book);
             book.setStatus("FAILED");
             sendProgress(request.getSessionId(), IngestionEvent.builder()
                     .bookId(book.getBookId()).worldId(worldId).status("FAILED").progress(100)
@@ -257,63 +256,97 @@ public class IngestionPipeline {
         return Optional.ofNullable(bookRegistry.get(bookId));
     }
 
-    public void deleteBook(String bookId) {
+    /** @throws IllegalStateException while it is being imported: the import would keep adding chunks */
+    public synchronized void deleteBook(String bookId) {
+        BookDto book = bookRegistry.get(bookId);
+        if (book != null && !isFinished(book)) {
+            throw new IllegalStateException("\"" + book.getBookTitle() + "\" is still being imported");
+        }
+        int chunks = deleteChunks(bookId);
         bookRegistry.remove(bookId);
-        // TODO: also delete documents from vector store filtered by book_id == bookId
-        log.info("Book {} removed from registry", bookId);
+        log.info("Book {} deleted with {} chunks", bookId, chunks);
+    }
+
+    private int deleteChunks(String bookId) {
+        return jdbcTemplate.update("DELETE FROM vector_store WHERE metadata->>'book_id' = ?", bookId);
+    }
+
+    /**
+     * Importing something again replaces it. Called once the new copy is stored, so a failure never loses the old one.
+     * One at a time: of two simultaneous imports of the same source, the last one to finish replaces the other.
+     */
+    synchronized void completeReplacingPrevious(BookDto book) {
+        bookRegistry.values().stream()
+                .filter(other -> isPreviousImport(other, book))
+                .map(BookDto::getBookId)
+                .toList()
+                .forEach(this::deleteBook);
+        book.setStatus("COMPLETED");
+    }
+
+    private static boolean isFinished(BookDto book) {
+        return Set.of("COMPLETED", "FAILED").contains(book.getStatus());
+    }
+
+    static boolean isPreviousImport(BookDto other, BookDto book) {
+        // Different PDFs can share a file name; a compendium's id is unique, but its label depends on the language
+        boolean sameTitle = "compendium".equals(book.getSourceType()) || Objects.equals(other.getBookTitle(), book.getBookTitle());
+        return !other.getBookId().equals(book.getBookId())
+                && isFinished(other)
+                && Objects.equals(other.getWorldId(), book.getWorldId())
+                && Objects.equals(other.getSourceType(), book.getSourceType())
+                && Objects.equals(other.getSourceId(), book.getSourceId())
+                && sameTitle;
+    }
+
+    private void discardPartialImport(BookDto book) {
+        // Already complete: what failed came afterwards, and the previous copy is gone
+        if (isFinished(book)) return;
+        try {
+            deleteChunks(book.getBookId());
+        } catch (Exception e) {
+            log.warn("[{}] Could not delete the chunks of the failed import: {}", book.getBookId(), e.getMessage());
+        }
     }
 
     // ─── Rebuild registry on startup ──────────────────────────────────────
 
     @PostConstruct
-    void rebuildBookRegistryFromOpenSearch() {
+    void rebuildBookRegistry() {
         try {
-            log.info("Rebuilding book registry from OpenSearch…");
-            SearchResponse<Void> response = openSearchClient.search(s -> s
-                    .index("vector-store")
-                    .size(0)
-                    .aggregations("books", a -> a
-                            .terms(t -> t.field("metadata.book_id").size(500))
-                            .aggregations("world_id", sub -> sub.terms(t -> t.field("metadata.world_id").size(1)))
-                            .aggregations("foundry_system", sub -> sub.terms(t -> t.field("metadata.foundry_system").size(1)))
-                            .aggregations("book_title", sub -> sub.terms(t -> t.field("metadata.book_title").size(1)))
-                            .aggregations("file_name", sub -> sub.terms(t -> t.field("metadata.file_name").size(1)))
-                            .aggregations("entity_count", sub -> sub.filter(f -> f.term(t -> t.field("metadata.document_type").value(v -> v.stringValue("extracted_entity")))))
-                    ), Void.class);
-
-            var buckets = response.aggregations().get("books").sterms().buckets().array();
-            for (var bucket : buckets) {
-                String bookId = bucket.key();
-                long totalChunks = bucket.docCount();
-                String worldId = firstKey(bucket.aggregations().get("world_id").sterms());
-                String foundrySystem = firstKey(bucket.aggregations().get("foundry_system").sterms());
-                String bookTitle = firstKey(bucket.aggregations().get("book_title").sterms());
-                String fileName = firstKey(bucket.aggregations().get("file_name").sterms());
-                long entityCount = bucket.aggregations().get("entity_count").filter().docCount();
-
+            log.info("Rebuilding book registry from the vector store…");
+            jdbcTemplate.query("""
+                    SELECT metadata->>'book_id'                               AS book_id,
+                           COALESCE(min(metadata->>'world_id'), 'unknown')       AS world_id,
+                           COALESCE(min(metadata->>'foundry_system'), 'unknown') AS foundry_system,
+                           COALESCE(min(metadata->>'book_title'), 'unknown')     AS book_title,
+                           COALESCE(min(metadata->>'file_name'), 'unknown')      AS file_name,
+                           COALESCE(min(metadata->>'source_type'), 'pdf')        AS source_type,
+                           count(*) FILTER (WHERE metadata->>'document_type' IS DISTINCT FROM 'extracted_entity') AS chunks,
+                           count(*) FILTER (WHERE metadata->>'document_type' = 'extracted_entity')                AS entities
+                    FROM vector_store
+                    WHERE metadata->>'book_id' IS NOT NULL
+                    GROUP BY 1
+                    """, rs -> {
+                String fileName = rs.getString("file_name");
                 BookDto book = BookDto.builder()
-                        .bookId(bookId)
-                        .worldId(worldId)
-                        .foundrySystem(foundrySystem)
-                        .bookTitle(bookTitle)
+                        .bookId(rs.getString("book_id"))
+                        .worldId(rs.getString("world_id"))
+                        .foundrySystem(rs.getString("foundry_system"))
+                        .bookTitle(rs.getString("book_title"))
                         .fileName(fileName)
-                        .sourceType(fileName != null && fileName.contains(".") ? "pdf" : "compendium")
+                        .sourceType(rs.getString("source_type"))
                         .sourceId(fileName)
-                        .chunkCount((int) totalChunks)
-                        .entityCount((int) entityCount)
+                        .chunkCount(rs.getInt("chunks"))
+                        .entityCount(rs.getInt("entities"))
                         .status("COMPLETED")
                         .build();
-                bookRegistry.put(bookId, book);
-            }
+                bookRegistry.put(book.getBookId(), book);
+            });
             log.info("Rebuilt book registry: {} books found", bookRegistry.size());
         } catch (Exception e) {
-            log.warn("Could not rebuild book registry from OpenSearch: {}", e.getMessage());
+            log.warn("Could not rebuild book registry from the vector store: {}", e.getMessage());
         }
-    }
-
-    private static String firstKey(org.opensearch.client.opensearch._types.aggregations.StringTermsAggregate agg) {
-        var buckets = agg.buckets().array();
-        return buckets.isEmpty() ? "unknown" : buckets.get(0).key();
     }
 
     // ─── private helpers ──────────────────────────────────────────────────
@@ -346,8 +379,12 @@ public class IngestionPipeline {
                 .uploadDate(Instant.now())
                 .status("UPLOADING")
                 .build();
-        bookRegistry.put(bookId, book);
+        register(book);
         return book;
+    }
+
+    void register(BookDto book) {
+        bookRegistry.put(book.getBookId(), book);
     }
 
     private Document toCompendiumDocument(CompendiumIngestionRequest.EntryDto entry,
@@ -378,6 +415,9 @@ public class IngestionPipeline {
         String bookId = book.getBookId();
         String worldId = book.getWorldId();
 
+        if (classifiedChunks.isEmpty()) {
+            throw new IllegalArgumentException("No readable text found. Is it a scanned document?");
+        }
         book.setStatus("STORING");
         for (Document doc : classifiedChunks) {
             doc.getMetadata().putIfAbsent("document_type", "raw_chunk");
@@ -393,6 +433,9 @@ public class IngestionPipeline {
                 .build(), WebSocketMessage.MessageType.INGESTION_PROGRESS);
 
         storeWithRateLimit(allDocuments);
+        book.setChunkCount(classifiedChunks.size());
+        book.setEntityCount(entityDocs.size());
+        completeReplacingPrevious(book);
 
         try {
             log.info("[{}] Enriching system profile for {}", bookId, foundrySystem);
@@ -400,10 +443,6 @@ public class IngestionPipeline {
         } catch (Exception enrichErr) {
             log.warn("[{}] System profile enrichment failed (non-blocking): {}", bookId, enrichErr.getMessage());
         }
-
-        book.setStatus("COMPLETED");
-        book.setChunkCount(classifiedChunks.size());
-        book.setEntityCount(entityDocs.size());
 
         sendProgress(sessionId, IngestionEvent.builder()
                 .bookId(bookId).worldId(worldId).status("COMPLETED").progress(100)
@@ -435,7 +474,7 @@ public class IngestionPipeline {
                 tokens = 0;
             }
 
-            sendWithRetry(doc);
+            sendWithRetry(withoutNulChars(doc));
             requests++;
             tokens += docTokens;
         }
@@ -457,6 +496,27 @@ public class IngestionPipeline {
                 try { Thread.sleep(backoff); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }
         }
+    }
+
+    /** PDF text can contain NUL characters, which PostgreSQL rejects in text and jsonb. */
+    static Document withoutNulChars(Document doc) {
+        Map<String, Object> metadata = new HashMap<>();
+        doc.getMetadata().forEach((key, value) -> metadata.put(key, stripNul(value)));
+        return doc.mutate().text((String) stripNul(doc.getText())).metadata(metadata).build();
+    }
+
+    private static Object stripNul(Object value) {
+        return switch (value) {
+            case String text -> text.replace("\u0000", "");
+            case Map<?, ?> map -> {
+                Map<Object, Object> clean = new LinkedHashMap<>();
+                map.forEach((k, v) -> clean.put(k, stripNul(v)));
+                yield clean;
+            }
+            case Collection<?> items -> items.stream().map(IngestionPipeline::stripNul)
+                    .collect(Collectors.toCollection(ArrayList::new));
+            case null, default -> value;
+        };
     }
 
     private static int estimateTokens(String text) {

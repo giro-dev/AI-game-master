@@ -12,24 +12,15 @@ const scene = {
 };
 const metric = { distance: 1.5, units: 'm' };
 
-test('background and lighting go where each Foundry generation expects them', () => {
-    const v14 = buildSceneData(scene, 'map.jpg', 14, metric);
-    assert.equal(v14.levels[0].background.src, 'map.jpg');
-    assert.equal(v14.background, undefined);
-    assert.equal(v14.environment.darknessLevel, 0.85);
-
-    const v12 = buildSceneData(scene, 'map.jpg', 12, metric);
-    assert.equal(v12.background.src, 'map.jpg');
-    assert.equal(v12.levels, undefined);
-    assert.equal(v12.environment.darknessLevel, 0.85);
-
-    const v11 = buildSceneData(scene, 'map.jpg', 11, metric);
-    assert.equal(v11.darkness, 0.85);
-    assert.equal(v11.environment, undefined);
+test('background and lighting go where Foundry 14 expects them', () => {
+    const data = buildSceneData(scene, 'map.jpg', metric);
+    assert.equal(data.levels[0].background.src, 'map.jpg');
+    assert.equal(data.background, undefined);
+    assert.equal(data.environment.darknessLevel, 0.85);
 });
 
 test('walls line up with the image and light radii use game units', () => {
-    const data = buildSceneData(scene, 'map.jpg', 14, metric);
+    const data = buildSceneData(scene, 'map.jpg', metric);
     assert.equal(data.padding, 0);
     assert.deepEqual([data.width, data.height], [1000, 800]);
     assert.deepEqual(data.walls[1].c, [100, 200, 200, 200]);

@@ -46,11 +46,11 @@ export class ConfigPanel {
         }
 
         const ext = game.aiGM?.blueprintGenerator?.schemaExtractor;
-        let actorTypes: string[] = ['character'];
+        let actorTypes: string[] = [];
         let actorTypeLabels: Record<string, string> = {};
         let itemTypes: string[] = [];
         try {
-            actorTypes = ext?.getActorTypes() ?? ['character'];
+            actorTypes = ext?.getActorTypes() ?? [];
             actorTypeLabels = ext?.getActorTypeLabels() ?? {};
             itemTypes = ext?.getItemTypes() ?? [];
         } catch (_e) { /* not yet initialized */ }

@@ -49,15 +49,16 @@ Els valors següents provenen de `game-master.routing.operations` a `application
 
 | Operació | Preferit → fallback | Temp. | Tokens | Latència (ms) |
 |---|---|---:|---:|---:|
-| `intent-classifier` | `gpt-4.1-nano` → `gpt-4.1-mini` | 0.0 | 256 | 2.000 |
-| `roll-decision` | `gpt-4.1-nano` → `gpt-4.1-mini` | 0.0 | 512 | 3.000 |
+| `intent-classifier` | `gpt-4.1-mini` → `gpt-4.1` | 0.0 | 256 | 2.000 |
+| `roll-decision` | `gpt-4.1-mini` → `gpt-4.1` | 0.0 | 512 | 3.000 |
 | `manual-answer` | `gpt-4.1-mini` → `gpt-4.1` | 0.3 | 1.024 | 8.000 |
 | `director-stateful` | `gpt-4.1-mini` → `gpt-4.1` | 0.7 | 2.048 | 15.000 |
 | `state-verifier` | `gpt-4.1-mini` → `gpt-4.1` | 0.0 | 512 | 5.000 |
 | `concept-agent` | `gpt-4.1-mini` → `gpt-4.1` | 0.8 | 1.024 | 10.000 |
 | `field-filler` | `gpt-4.1-mini` → `gpt-4.1` | 0.8 | 2.048 | 15.000 |
 | `item-generator` | `gpt-4.1-mini` → `gpt-4.1` | 0.8 | 2.048 | 15.000 |
-| `entity-extractor` | `gpt-4.1-nano` → `gpt-4.1-mini` | 0.1 | 1.024 | 8.000 |
+| `item-selector` | `gpt-4.1` → `gpt-4.1-mini` | 0.4 | 4.096 | 30.000 |
+| `entity-extractor` | `gpt-4.1-mini` → `gpt-4.1` | 0.1 | 1.024 | 8.000 |
 | `adventure-ingestion` | `gpt-4.1-mini` → `gpt-4.1` | 0.3 | 4.096 | 60.000 |
 
 Consulta també [Punts de millora](../../millores/) per a l’anàlisi crítica del routing i l’ús de les eines.

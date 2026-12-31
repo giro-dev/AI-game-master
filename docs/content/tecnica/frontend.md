@@ -15,7 +15,8 @@ El codi TypeScript viu a `master-foundry/src/`; Foundry carrega `dist/main.js` s
 | Àrea | Directoris / fitxers |
 |---|---|
 | UI | `ui/` conté `GeneratePanel`, `SessionPanel`, `LibraryPanel`, `ConfigPanel` i `FeaturesPanel`, embolcallats per aplicacions Foundry. |
-| Esquemes | `schema/` inspecciona actors/items; `blueprints/` genera els blueprints enviats al backend. |
+| Esquemes | `schema/field-reader.ts` llegeix els camps d’actors i items (`DataModel` o `template.json`); `schema/system-data-builder.ts` converteix i valida la resposta de la IA; `blueprints/` genera els blueprints enviats al backend. |
+| Creació d’actors | `services/actor-importer.ts` és l’única via per crear a Foundry un actor generat, amb els seus items. |
 | Estat del sistema | `system-snapshot/` recopila i envia una captura i processa el perfil rebut. |
 | Adaptadors | `skills/` manté el registre i les definicions de System Skills. |
 | WebSocket | `websocket-client.ts` gestiona SockJS/STOMP, subscripcions, events i requests. |

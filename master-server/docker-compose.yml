@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:17
+    # Same Debian base (trixie) as postgres:17, so the collations of existing volumes stay valid.
+    image: pgvector/pgvector:0.8.7-pg17-trixie
     environment:
       POSTGRES_DB: gamemaster
       POSTGRES_USER: gamemaster
@@ -11,30 +12,6 @@ services:
       - postgres-data:/var/lib/postgresql/data
     labels:
       org.springframework.boot.service-connection: postgres
-
-  opensearch:
-    image: opensearchproject/opensearch:2.19.1
-    environment:
-      - discovery.type=single-node
-      - DISABLE_SECURITY_PLUGIN=true
-      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
-    ports:
-      - "9200:9200"
-      - "9600:9600"
-    volumes:
-      - opensearch-data:/usr/share/opensearch/data
-    labels:
-      org.springframework.boot.service-connection: opensearch
-
-  opensearch-dashboards:
-    image: opensearchproject/opensearch-dashboards:2.19.1
-    environment:
-      - OPENSEARCH_HOSTS=["http://opensearch:9200"]
-      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
-    ports:
-      - "5601:5601"
-    depends_on:
-      - opensearch
 
   whisper:
     image: fedirz/faster-whisper-server:latest-cuda
@@ -63,6 +40,5 @@ services:
 
 volumes:
   postgres-data:
-  opensearch-data:
   whisper-models:
   piper-voices:

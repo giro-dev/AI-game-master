@@ -21,7 +21,7 @@ Player Action (Foundry VTT)
   → WebSocket to master-server
   → Intent Classifier (determines action type)
   → Roll Decision (determines if dice roll needed)
-  → RAG Advisor (fetches relevant rules from OpenSearch)
+  → RAG Advisor (fetches relevant rules from pgvector)
   → Director Stateful (generates narrative response with game state updates)
   → State Verifier (validates proposed state changes)
   → TTS (converts narration to speech)
@@ -36,7 +36,7 @@ Player Action (Foundry VTT)
 - **RollDecisionService** — Determines if a dice roll is required
 - **AdventureDirectorService** — Core narrative engine, manages scene flow and tension
 - **StateVerifierService** — Validates LLM-proposed game state changes
-- **RAGService** — Retrieves relevant game rules from OpenSearch vector store
+- **RAGService** — Retrieves relevant game rules from the pgvector store
 - **ModelRoutingService** — Selects appropriate AI model per operation
 
 ### Character & Content Generation

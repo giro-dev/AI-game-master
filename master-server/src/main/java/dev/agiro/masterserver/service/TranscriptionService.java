@@ -3,10 +3,6 @@ package dev.agiro.masterserver.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.HttpHost;
-import org.opensearch.client.Request;
-import org.opensearch.client.RestClient;
-import org.opensearch.client.RestClientBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -19,12 +15,9 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
- * Wraps the {@code faster-whisper-server} HTTP API for speech-to-text and
- * persists transcripts in the OpenSearch {@code transcriptions} index.
+ * Wraps the {@code faster-whisper-server} HTTP API for speech-to-text.
  *
  * <p>The faster-whisper-server exposes an OpenAI-compatible endpoint at
  * {@code POST /v1/audio/transcriptions} taking a multipart {@code file}.
@@ -33,7 +26,6 @@ import java.util.Map;
 @Service
 public class TranscriptionService {
 
-    private final RestClient openSearchClient;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
@@ -46,14 +38,8 @@ public class TranscriptionService {
     @Value("${whisper.language:ca}")
     private String whisperLanguage;
 
-    public TranscriptionService(ObjectMapper objectMapper,
-                                @Value("${opensearch.host:localhost}") String opensearchHost,
-                                @Value("${opensearch.port:9200}") int opensearchPort) {
+    public TranscriptionService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
-        RestClientBuilder builder = RestClient.builder(
-                new HttpHost(opensearchHost, opensearchPort, "http")
-        );
-        this.openSearchClient = builder.build();
         this.restTemplate = new RestTemplate();
     }
 
@@ -106,23 +92,5 @@ public class TranscriptionService {
             log.error("Failed to parse Whisper response", e);
             return "";
         }
-    }
-
-    public void saveTranscription(String transcriptionId, String transcription, Map<String, Object> metadata) throws IOException {
-        Request request = new Request("PUT", "/transcriptions/_doc/" + transcriptionId);
-
-        Map<String, Object> doc = new HashMap<>();
-        doc.put("transcription", transcription);
-        if (metadata != null) {
-            doc.putAll(metadata);
-        }
-
-        request.setJsonEntity(objectMapper.writeValueAsString(doc));
-        openSearchClient.performRequest(request);
-    }
-
-    public String getTranscription(String transcriptionId) throws IOException {
-        Request request = new Request("GET", "/transcriptions/_doc/" + transcriptionId);
-        return openSearchClient.performRequest(request).getEntity().toString();
     }
 }

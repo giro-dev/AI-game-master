@@ -304,7 +304,7 @@ Els events STOMP s'han d'adreçar a una subscripció específica del projecte o 
 L'adaptador viu exclusivament al mòdul Foundry i és responsable de:
 
 1. Crear un `Scene` amb amplada/alçada, grid, escala i configuració de visibilitat.
-2. Pujar la imatge a les dades de Foundry i assignar-la com a fons, segons la versió (vegeu més avall).
+2. Pujar la imatge a les dades de Foundry i assignar-la com a fons, dins del nivell de l'escena (vegeu més avall).
 3. Convertir parets i obertures a documents de paret.
 4. Convertir llums a documents de llum ambiental.
 5. Crear sons i elements addicionals quan estiguin suportats.
@@ -325,7 +325,7 @@ Comprovat amb els tipus `@league-of-foundry-developers/foundry-vtt-types` `14.37
 
 Conseqüències:
 
-- `FoundrySceneImporter` necessita **dues traduccions** (≤13 i ≥14) seleccionades per `game.release.generation`. Assignar `background.src` a l'escena no és el model de la v14.
+- El mòdul només dona suport a Foundry 14: la imatge va a `Scene.levels[]`. La columna v12 / v13 queda com a referència.
 - `SceneDefinition` hauria de portar una llista de nivells des de la versió 1.0, encara que al principi només n'hi hagi un. Afegir plantes més endavant no trencarà el contracte.
 - `Scene.padding` és `0.25` per defecte i desplaça l'origen de la imatge dins del canvas. L'importador ha de fixar `padding: 0` o sumar el desplaçament a parets i llums.
 - El radi de les llums (`config.dim` i `config.bright`) es mesura en unitats de joc (peus, metres), no en píxels: cal convertir-lo amb `grid.distance / grid.size`.
