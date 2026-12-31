@@ -151,7 +151,7 @@ public class IngestionPipeline {
 
         } catch (Exception e) {
             log.error("[{}] Ingestion failed", book.getBookId(), e);
-            discardPartialImport(book.getBookId());
+            discardPartialImport(book);
             book.setStatus("FAILED");
             sendProgress(sessionId, IngestionEvent.builder()
                     .bookId(book.getBookId()).worldId(worldId).status("FAILED").progress(100)
@@ -235,7 +235,7 @@ public class IngestionPipeline {
             completeStructuredIngestion(book, request.getSessionId(), foundrySystem, classifiedChunks, entityDocs);
         } catch (Exception e) {
             log.error("[{}] Compendium ingestion failed", book.getBookId(), e);
-            discardPartialImport(book.getBookId());
+            discardPartialImport(book);
             book.setStatus("FAILED");
             sendProgress(request.getSessionId(), IngestionEvent.builder()
                     .bookId(book.getBookId()).worldId(worldId).status("FAILED").progress(100)
@@ -256,7 +256,12 @@ public class IngestionPipeline {
         return Optional.ofNullable(bookRegistry.get(bookId));
     }
 
-    public void deleteBook(String bookId) {
+    /** @throws IllegalStateException while it is being imported: the import would keep adding chunks */
+    public synchronized void deleteBook(String bookId) {
+        BookDto book = bookRegistry.get(bookId);
+        if (book != null && !isFinished(book)) {
+            throw new IllegalStateException("\"" + book.getBookTitle() + "\" is still being imported");
+        }
         int chunks = deleteChunks(bookId);
         bookRegistry.remove(bookId);
         log.info("Book {} deleted with {} chunks", bookId, chunks);
@@ -266,31 +271,41 @@ public class IngestionPipeline {
         return jdbcTemplate.update("DELETE FROM vector_store WHERE metadata->>'book_id' = ?", bookId);
     }
 
-    /** Importing something again replaces it. Called once the new copy is stored, so a failure never loses the old one. */
-    private void deletePreviousImports(BookDto book) {
+    /**
+     * Importing something again replaces it. Called once the new copy is stored, so a failure never loses the old one.
+     * One at a time: of two simultaneous imports of the same source, the last one to finish replaces the other.
+     */
+    synchronized void completeReplacingPrevious(BookDto book) {
         bookRegistry.values().stream()
                 .filter(other -> isPreviousImport(other, book))
                 .map(BookDto::getBookId)
                 .toList()
                 .forEach(this::deleteBook);
+        book.setStatus("COMPLETED");
+    }
+
+    private static boolean isFinished(BookDto book) {
+        return Set.of("COMPLETED", "FAILED").contains(book.getStatus());
     }
 
     static boolean isPreviousImport(BookDto other, BookDto book) {
         // Different PDFs can share a file name; a compendium's id is unique, but its label depends on the language
         boolean sameTitle = "compendium".equals(book.getSourceType()) || Objects.equals(other.getBookTitle(), book.getBookTitle());
         return !other.getBookId().equals(book.getBookId())
-                && Set.of("COMPLETED", "FAILED").contains(other.getStatus())
+                && isFinished(other)
                 && Objects.equals(other.getWorldId(), book.getWorldId())
                 && Objects.equals(other.getSourceType(), book.getSourceType())
                 && Objects.equals(other.getSourceId(), book.getSourceId())
                 && sameTitle;
     }
 
-    private void discardPartialImport(String bookId) {
+    private void discardPartialImport(BookDto book) {
+        // Already complete: what failed came afterwards, and the previous copy is gone
+        if (isFinished(book)) return;
         try {
-            deleteChunks(bookId);
+            deleteChunks(book.getBookId());
         } catch (Exception e) {
-            log.warn("[{}] Could not delete the chunks of the failed import: {}", bookId, e.getMessage());
+            log.warn("[{}] Could not delete the chunks of the failed import: {}", book.getBookId(), e.getMessage());
         }
     }
 
@@ -364,8 +379,12 @@ public class IngestionPipeline {
                 .uploadDate(Instant.now())
                 .status("UPLOADING")
                 .build();
-        bookRegistry.put(bookId, book);
+        register(book);
         return book;
+    }
+
+    void register(BookDto book) {
+        bookRegistry.put(book.getBookId(), book);
     }
 
     private Document toCompendiumDocument(CompendiumIngestionRequest.EntryDto entry,
@@ -396,6 +415,9 @@ public class IngestionPipeline {
         String bookId = book.getBookId();
         String worldId = book.getWorldId();
 
+        if (classifiedChunks.isEmpty()) {
+            throw new IllegalArgumentException("No readable text found. Is it a scanned document?");
+        }
         book.setStatus("STORING");
         for (Document doc : classifiedChunks) {
             doc.getMetadata().putIfAbsent("document_type", "raw_chunk");
@@ -411,7 +433,9 @@ public class IngestionPipeline {
                 .build(), WebSocketMessage.MessageType.INGESTION_PROGRESS);
 
         storeWithRateLimit(allDocuments);
-        deletePreviousImports(book);
+        book.setChunkCount(classifiedChunks.size());
+        book.setEntityCount(entityDocs.size());
+        completeReplacingPrevious(book);
 
         try {
             log.info("[{}] Enriching system profile for {}", bookId, foundrySystem);
@@ -419,10 +443,6 @@ public class IngestionPipeline {
         } catch (Exception enrichErr) {
             log.warn("[{}] System profile enrichment failed (non-blocking): {}", bookId, enrichErr.getMessage());
         }
-
-        book.setStatus("COMPLETED");
-        book.setChunkCount(classifiedChunks.size());
-        book.setEntityCount(entityDocs.size());
 
         sendProgress(sessionId, IngestionEvent.builder()
                 .bookId(bookId).worldId(worldId).status("COMPLETED").progress(100)

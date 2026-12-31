@@ -119,6 +119,7 @@ export class SchemaExtractor {
      */
     isTrusted(documentName: DocumentName, document: any): boolean {
         if (document.flags?.[MODULE_ID]?.generated) return false;
+        if (document.parent && !this.isTrusted('Actor', document.parent)) return false;
         const template = game.model?.[documentName]?.[document.type];
         if (CONFIG[documentName]?.dataModels?.[document.type] || !template || !Object.keys(template).length) return true;
         return Object.keys(document.toObject().system ?? {}).every(key => key in template);

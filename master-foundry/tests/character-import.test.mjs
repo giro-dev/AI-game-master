@@ -4,6 +4,7 @@ import { dataModel, fields as F, installSystem } from './fake-foundry.mjs';
 import { SchemaExtractor } from '../dist/schema/schema-extractor.js';
 import { buildSystemData } from '../dist/schema/system-data-builder.js';
 import { importActor } from '../dist/services/actor-importer.js';
+import { BlueprintGenerator } from '../dist/blueprints/blueprint-generator.js';
 import { buildItemCatalog } from '../dist/services/item-catalog.js';
 
 const paths = (extractor, type) => extractor.extractActorType(type).fields.map(f => f.path);
@@ -39,6 +40,12 @@ test('examples complete what a template leaves open', () => {
     assert.deepEqual(good.get('system.tags').element, { title: 'string', value: 'string' });
     assert.deepEqual(build('hero', { tags: ['brave', { title: 'a' }] }).system, {});
     assert.deepEqual(build('hero', { tags: ['brave', { title: 'a', value: 'b' }] }).system, { tags: [{ title: 'a', value: 'b' }] });
+
+    // Items of a generated character are as generated as the character itself.
+    const parent = { type: 'hero', flags: { 'ai-gm': { generated: true } } };
+    const own = { type: 'gear', parent, toObject: () => ({ system: { notes: 'x' } }) };
+    assert.equal(new SchemaExtractor().isTrusted('Item', own), false);
+    assert.equal(new SchemaExtractor().isTrusted('Item', { ...own, parent: null }), true);
 
     // Nothing is learnt from plain texts, from generated characters or from ones with foreign data.
     assert.equal(learn({ tags: ['brave'] }).has('system.tags'), false);
@@ -173,4 +180,14 @@ test('a chosen item is copied from its compendium, changing only its values', as
         { name: 'Hide', type: 'skill', img: 'hide.svg', system: { rank: 5, note: 'n' } },
         { name: 'Gone', type: 'skill', system: { rank: 2 } },
     ]);
+});
+
+test('the AI is told which numbers are whole and what lists contain', () => {
+    installSystem({ models: { Actor: { hero: dataModel({
+        level: new F.NumberField({ initial: 1, integer: true }),
+        traits: new F.ArrayField(new F.StringField()),
+    }) } } });
+    const [level, traits] = new BlueprintGenerator().generateAIBlueprint('hero').actorFields;
+    assert.equal(level.integer, true);
+    assert.equal(traits.element, 'string');
 });

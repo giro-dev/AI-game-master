@@ -60,10 +60,12 @@ public class ItemSelectionAgent {
                 .user(u -> u.text("{prompt}").param("prompt", prompt))
                 .call()
                 .entity(Selection.class);
-        List<CreateCharacterResponse.ItemDto> items = toItems(request.getItemCatalog(), selection);
-        if (selection != null) log.info("Points for the character's items: {}", selection.budget());
-        if (items.isEmpty()) throw new IllegalStateException("The model chose none of the available items");
-        return items;
+        if (selection == null || (selection.standard() == null && selection.chosen() == null)) {
+            throw new IllegalStateException("The model gave no item selection");
+        }
+        log.info("Points for the character's items: {}", selection.budget());
+        // Choosing nothing is a valid answer: the lists may only have gear that does not suit the character
+        return toItems(request.getItemCatalog(), selection);
     }
 
     private String prompt(Map<String, Object> concept, Map<String, Object> systemData, CreateCharacterRequest request) throws Exception {
@@ -114,7 +116,6 @@ public class ItemSelectionAgent {
     }
 
     static List<CreateCharacterResponse.ItemDto> toItems(ItemCatalogDto catalog, Selection selection) {
-        if (selection == null) return List.of();
         Set<Integer> standard = new HashSet<>(Objects.requireNonNullElse(selection.standard(), List.of()));
         Map<Integer, Map<String, Object>> changes = new HashMap<>();
         for (Choice choice : Objects.requireNonNullElse(selection.chosen(), List.<Choice>of())) {

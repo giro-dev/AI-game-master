@@ -100,7 +100,8 @@ export class LibraryPanel {
         const yes = await Dialog.confirm({ title: 'Delete Book', content: '<p>Remove this book and all indexed data?</p>' });
         if (!yes) return;
         try {
-            await fetch(`${getServerUrl()}/api/books/${bookId}`, { method: 'DELETE' });
+            const res = await fetch(`${getServerUrl()}/api/books/${bookId}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Server ${res.status}`);
             ui.notifications.info('Book removed.');
             this.ctx.render(false);
         } catch (e: any) {
