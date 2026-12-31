@@ -57,6 +57,10 @@ spring:
       max-request-size: 50MB
 
 game-master:
+  portraits:
+    model: ${PORTRAIT_MODEL:gpt-image-2.6-flare}
+    quality: medium
+    size: 1024
   scenes:
     # Folder with your own world packs (one subfolder per pack, with its pack.yml). Optional.
     packs-dir: ${SCENE_PACKS_DIR:}

@@ -4,6 +4,7 @@ import type { ScenePackInfo, SceneResult, SceneToken } from '../types/scene.js';
 import { MODULE_ID } from '../settings.js';
 import { buildSceneData, darkRegions, nameKey, tokenPlacement } from './scene-data.js';
 import { drawToken } from './token-art.js';
+import { slug, upload } from './upload.js';
 
 export interface ImportOutcome {
     scene: any;
@@ -11,24 +12,6 @@ export interface ImportOutcome {
     createdActors: string[];
     /** Creatures left out because no actor type was chosen to create them. */
     skipped: string[];
-}
-
-const picker = (): any => (foundry as any).applications.apps.FilePicker.implementation;
-
-const slug = (text: string): string =>
-    text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scene';
-
-async function upload(blob: Blob, folder: string, fileName: string): Promise<string> {
-    let path = `worlds/${game.world.id}`;
-    for (const part of folder.split('/')) {
-        path += `/${part}`;
-        // Fails when the folder is already there; a real problem shows up in the upload below.
-        await picker().createDirectory('data', path).catch(() => undefined);
-    }
-    const result = await picker().upload('data', path, new File([blob], fileName, { type: blob.type }), {}, { notify: false });
-    if (!result?.path) throw new Error(`Could not upload ${fileName}`);
-    return result.path;
 }
 
 export function findImported(sceneId: string): any {

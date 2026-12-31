@@ -3,6 +3,7 @@ package dev.agiro.masterserver.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agiro.masterserver.controller.WebSocketController;
 import dev.agiro.masterserver.dto.*;
+import dev.agiro.masterserver.util.ParallelCalls;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -10,10 +11,16 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Slf4j
 @Service
 public class CharacterGenerationService {
+
+    private static final int PORTRAIT_TIMEOUT_SECONDS = 120;
 
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
@@ -23,6 +30,7 @@ public class CharacterGenerationService {
     private final ConceptAgent conceptAgent;
     private final FieldFillerAgent fieldFillerAgent;
     private final ItemGenerationAgent itemGenerationAgent;
+    private final PortraitAgent portraitAgent;
 
     // Fallback prompts used only when no System Profile is available
     private static final String FALLBACK_CORE_CONCEPT_PROMPT = """
@@ -91,7 +99,8 @@ public class CharacterGenerationService {
                                       WebSocketController webSocketController,
                                       ConceptAgent conceptAgent,
                                       FieldFillerAgent fieldFillerAgent,
-                                      ItemGenerationAgent itemGenerationAgent) {
+                                      ItemGenerationAgent itemGenerationAgent,
+                                      PortraitAgent portraitAgent) {
         this.chatClient = chatClientBuilder
                 .defaultOptions(ChatOptions.builder()
                         .model("gpt-4o-mini")
@@ -103,6 +112,7 @@ public class CharacterGenerationService {
         this.conceptAgent = conceptAgent;
         this.fieldFillerAgent = fieldFillerAgent;
         this.itemGenerationAgent = itemGenerationAgent;
+        this.portraitAgent = portraitAgent;
     }
 
     /**
@@ -125,6 +135,11 @@ public class CharacterGenerationService {
             sendProgress(sessionId, "Generating character concept...", 20);
             Map<String, Object> coreConcept = conceptAgent.generateCoreConcept(request, language);
             log.info("Generated core concept: {}", coreConcept.get("name"));
+
+            // The portrait only needs the concept, so it is painted while the rest is filled in
+            Future<CreateCharacterResponse.PortraitDto> portrait = request.isGeneratePortrait()
+                    ? ParallelCalls.submit(() -> portraitAgent.paint(coreConcept, request.getPrompt(), request.getBlueprint().getSystemId()))
+                    : null;
 
             // Step 2: Group and fill fields (40-80% progress) via FieldFillerAgent
             sendProgress(sessionId, "Filling character attributes...", 40);
@@ -150,6 +165,9 @@ public class CharacterGenerationService {
                 request.getActorType()
             );
 
+            if (portrait != null) sendProgress(sessionId, "Painting the portrait...", 95);
+            CreateCharacterResponse.PortraitDto painted = awaitPortrait(portrait, response.getCharacter());
+
             // Send completion notification
             sendProgress(sessionId, "Character generated successfully!", 100);
             if (sessionId != null) {
@@ -170,6 +188,8 @@ public class CharacterGenerationService {
                 webSocketController.sendCharacterUpdate(sessionId, completedMessage);
             }
 
+            // Only now: the image is too large for the WebSocket notification
+            response.getCharacter().setPortrait(painted);
             log.info("Successfully generated character: {}", response.getCharacter().getActor().getName());
             return response;
 
@@ -195,6 +215,25 @@ public class CharacterGenerationService {
 
 
 
+
+    /** A portrait that fails or takes too long never costs the character. */
+    private CreateCharacterResponse.PortraitDto awaitPortrait(Future<CreateCharacterResponse.PortraitDto> portrait,
+                                                              CreateCharacterResponse.CharacterDataDto character) {
+        if (portrait == null) return null;
+        try {
+            return portrait.get(PORTRAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            character.setPortraitError("Interrupted");
+        } catch (TimeoutException e) {
+            portrait.cancel(true);
+            character.setPortraitError("The image model took too long");
+        } catch (ExecutionException e) {
+            log.warn("Portrait generation failed", e.getCause());
+            character.setPortraitError(e.getCause().getMessage());
+        }
+        return null;
+    }
 
     /**
      * Assemble final character response from all parts

@@ -28,6 +28,8 @@ export interface TypeSchema {
 
 const MAX_CHOICES = 100;
 const MAX_DEFAULT_LENGTH = 200;
+/** Longest text for a field whose type is unknown: those hold numbers, dice or a word or two. */
+export const MAX_SHORT_TEXT = 60;
 const LABEL_KEYS = ['label', 'short', 'abbr', 'abbreviation'];
 
 export const isObject = (value: any): value is Record<string, any> =>
@@ -174,15 +176,27 @@ function walkValue(value: any, key: string, path: string, example: any, parentLa
     }
     const label = childLabel(parentLabel, key, path);
     if (Array.isArray(known)) {
-        // An array of unknown content cannot be asked for without guessing its structure.
-        const sample = [...(Array.isArray(value) ? value : []), ...(Array.isArray(example) ? example : [])][0];
-        const element = describeValue(sample);
+        // A list that comes filled in is the system's own data (rates, levels...), not the character's.
+        if (Array.isArray(value) && value.length) return;
+        // An empty one says nothing about its entries. Sheets break on entries of the wrong shape, so it is only
+        // asked for when an example shows structured ones; plain texts may just be someone's mistake.
+        const sample = Array.isArray(example) ? example[0] : undefined;
+        const element = isObject(sample) ? describeValue(sample) : null;
         if (element) out.push({ definition: { path, type: 'array', label, element }, field: null });
         return;
     }
-    const definition: FieldDefinition = { path, type: describeValue(known) ?? 'any', label };
+    const type = value === null || value === undefined ? learnedType(example) : describeValue(value);
+    const definition: FieldDefinition = { path, type: type ?? 'any', label };
     setDefault(definition, value);
     out.push({ definition, field: null });
+}
+
+/** Type of a field that starts out empty. Sheets often store numbers as text, so "50" counts as a number. */
+function learnedType(example: any): string | null {
+    if (typeof example !== 'string') return describeValue(example);
+    if (example === '') return null;
+    if (/^[+-]?\d+([.,]\d+)?$/.test(example.trim())) return 'number';
+    return example.length > MAX_SHORT_TEXT ? null : 'string';
 }
 
 function describeValue(value: any): any {
@@ -201,6 +215,8 @@ function isFixed(key: string, siblings: any): boolean {
     const value = siblings?.[key];
     if (key === 'min' && siblings && 'value' in siblings) return true;
     if (typeof value !== 'string' || !value) return false;
+    // "decimalLeft" and the like are options in the system's code; other values would not be understood.
+    if (/^[a-z]+([A-Z][a-z\d]*)+$/.test(value)) return true;
     return LABEL_KEYS.includes(key) || (/\S\.\S/.test(value) && !!game.i18n?.has?.(value));
 }
 

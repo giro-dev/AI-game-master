@@ -6,7 +6,7 @@
  */
 
 import type { FieldDefinition } from '../types/index.js';
-import { choiceEntries, isObject, type SchemaLeaf, type TypeSchema } from './field-reader.js';
+import { choiceEntries, isObject, MAX_SHORT_TEXT, type SchemaLeaf, type TypeSchema } from './field-reader.js';
 
 export interface BuiltSystemData {
     /** Only what the AI provided; Foundry fills in the defaults of the rest. */
@@ -120,7 +120,8 @@ function toType(raw: any, definition: FieldDefinition, field: any): any {
         case 'number': return toNumber(raw, definition);
         case 'boolean': return toBoolean(raw);
         case 'array': return toArray(raw, definition, field);
-        case 'any': return isObject(raw) || Array.isArray(raw) ? fail(raw, 'a single value') : numericOrText(raw);
+        case 'any':
+            return typeof raw === 'object' || String(raw).length > MAX_SHORT_TEXT ? fail(raw, 'a short value') : numericOrText(raw);
         default: return toChoice(toText(raw), definition, field);
     }
 }
@@ -150,9 +151,19 @@ function toText(raw: any): string {
     return typeof raw === 'object' ? fail(raw, 'text') : String(raw);
 }
 
-function toArray(raw: any, definition: FieldDefinition, field: any): any[] {
+function toArray(raw: any, definition: FieldDefinition, field: any): any[] | undefined {
     const values = Array.isArray(raw) ? raw : [raw];
-    if (typeof definition.element !== 'string') return values.filter(v => typeof v === 'object');
+    if (!values.length) return undefined;
+    const entries = toEntries(values, definition, field);
+    return entries.length ? entries : fail(raw, 'a list of entries like the ones this system uses');
+}
+
+function toEntries(values: any[], definition: FieldDefinition, field: any): any[] {
+    if (typeof definition.element !== 'string') {
+        // With a DataField, Foundry completes and checks the entries. Without one, they must have every key.
+        const keys = field || !isObject(definition.element) ? [] : Object.keys(definition.element);
+        return values.filter(v => typeof v === 'object' && v !== null && keys.every(key => key in v));
+    }
     const element = { ...definition, type: definition.element };
     return values.flatMap(value => {
         try {

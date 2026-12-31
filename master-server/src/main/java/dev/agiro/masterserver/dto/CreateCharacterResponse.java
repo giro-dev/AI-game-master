@@ -14,6 +14,13 @@ public class CreateCharacterResponse {
     public static class CharacterDataDto {
         private ActorDto actor;
         private java.util.List<ItemDto> items;
+        private PortraitDto portrait;
+        /** Why there is no portrait although one was asked for. */
+        private String portraitError;
+    }
+
+    /** @param image Base64 */
+    public record PortraitDto(String mimeType, String image) {
     }
 
     @Data

@@ -19,6 +19,7 @@ export class GeneratePanel {
     private selectedFields: Set<string> = new Set();
     private characterData: CharacterData | null = null;
     private validationErrors: ValidationError[] = [];
+    private generatePortrait = true;
 
     private readonly _charService: CharacterGenerationService;
 
@@ -81,6 +82,7 @@ export class GeneratePanel {
             fieldTreeHTML: FieldTreeBuilder.buildTree(this.actorFields, this.selectedFields),
             itemPacks,
             itemTypeNames: itemTypes,
+            generatePortrait: this.generatePortrait,
             referenceCharacter
         };
     }
@@ -91,6 +93,7 @@ export class GeneratePanel {
 
     activateListeners(html: any): void {
         // Characters section
+        html.find('#gm-char-portrait').on('change', (ev: any) => { this.generatePortrait = ev.currentTarget.checked; });
         html.find('#gm-actor-type').on('change', this._onActorTypeChange.bind(this));
         html.find('[data-action="select-all-fields"]').on('click', () => this._toggleAllFields(html, true));
         html.find('[data-action="deselect-all-fields"]').on('click', () => this._toggleAllFields(html, false));
@@ -183,6 +186,7 @@ export class GeneratePanel {
                 language,
                 sessionId,
                 worldId: game.world?.id ?? null,
+                generatePortrait: this.generatePortrait,
                 referenceCharacter
             });
             const charData = await this._charService.generateCharacter(request);
@@ -197,6 +201,7 @@ export class GeneratePanel {
             this._renderCharacterResult(html);
             hideProgress(html, 'char');
             ui.notifications.info('Character generated!');
+            if (charData.portraitError) ui.notifications.warn(`The portrait could not be generated: ${charData.portraitError}`);
         } catch (e: any) {
             console.error('[AI-GM GeneratePanel] Generation error:', e);
             ui.notifications.error(`Generation failed: ${e.message}`);
@@ -218,9 +223,14 @@ export class GeneratePanel {
             }</ul></div>`;
         }
 
+        const { portrait } = this.characterData;
+        const portraitHTML = portrait
+            ? `<img class="portrait-preview" alt="" src="data:${escapeHtml(portrait.mimeType)};base64,${escapeHtml(portrait.image)}">` : '';
+
         container.html(`
             <div class="result-card">
                 <h4><i class="fas fa-user"></i> ${escapeHtml(this.characterData.actor?.name ?? 'Character')}</h4>
+                ${portraitHTML}
                 ${warningsHTML}
                 <div class="btn-row">
                     <button type="button" class="btn btn-success btn-block" data-action="create-character">
@@ -257,7 +267,8 @@ export class GeneratePanel {
 
     private _buildImplicitReferenceCharacter(): any | null {
         const actors = (Array.from(game.actors ?? []) as any[])
-            .filter((actor: any) => actor?.type === this.selectedActorType)
+            .filter((actor: any) => actor?.type === this.selectedActorType
+                && game.aiGM.blueprintGenerator.schemaExtractor.isTrusted('Actor', actor))
             .sort((a: any, b: any) => {
                 const itemDiff = (b?.items?.size ?? 0) - (a?.items?.size ?? 0);
                 if (itemDiff !== 0) return itemDiff;
@@ -298,7 +309,7 @@ export class GeneratePanel {
 
     private _onExportJSON(): void {
         if (!this.characterData) return;
-        navigator.clipboard.writeText(JSON.stringify(this.characterData, null, 2));
+        navigator.clipboard.writeText(JSON.stringify({ actor: this.characterData.actor, items: this.characterData.items }, null, 2));
         ui.notifications.info('Copied to clipboard');
     }
 

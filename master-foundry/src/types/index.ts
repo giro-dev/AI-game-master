@@ -30,9 +30,18 @@ export interface ItemData {
     system: Record<string, any>;
 }
 
+export interface Portrait {
+    mimeType: string;
+    /** Base64 */
+    image: string;
+}
+
 export interface CharacterData {
     actor: ActorData;
     items: ItemData[];
+    portrait?: Portrait | null;
+    /** Why there is no portrait although one was asked for. */
+    portraitError?: string | null;
 }
 
 export interface CharacterBlueprint {
@@ -52,6 +61,7 @@ export interface GenerationRequest {
     language: string;
     sessionId?: string;
     worldId?: string;
+    generatePortrait?: boolean;
     referenceCharacter?: {
         systemId: string;
         actorType: string;

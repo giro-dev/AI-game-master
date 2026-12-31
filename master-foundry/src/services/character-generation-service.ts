@@ -19,6 +19,7 @@ interface RequestParams {
     language: string;
     sessionId?: string | null;
     worldId?: string | null;
+    generatePortrait?: boolean;
     referenceCharacter?: {
         systemId: string;
         actorType: string;
@@ -78,6 +79,7 @@ export class CharacterGenerationService {
             language: params.language || 'en',
             sessionId: params.sessionId || undefined,
             worldId: params.worldId || undefined,
+            generatePortrait: params.generatePortrait ?? false,
             referenceCharacter: params.referenceCharacter || undefined
         };
     }

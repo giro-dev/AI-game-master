@@ -45,6 +45,7 @@ public class FieldFillerAgent {
             - Fill EVERY field in the list
             - "string" and "html" are text, "number" is a plain number (whole when "integer" is true), "boolean" is true or false
             - "array" is a JSON list whose entries look like "element"; "any" is a number or a short text, whichever the system uses
+            - Answer null for an "any" field (a formula, a temporary or derived value...) unless you know what this system keeps there
             - When a field has "choices", answer with one of them exactly as written
             - Return the "default" unchanged for technical fields that do not describe the character (switches, modes, module names, formats)
             - Respect min/max constraints strictly

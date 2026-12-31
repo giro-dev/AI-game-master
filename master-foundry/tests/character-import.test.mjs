@@ -29,11 +29,21 @@ test('template.json systems expose their fields without needing an existing acto
 });
 
 test('examples complete what a template leaves open', () => {
-    const system = { age: 30, tags: ['brave'] };
-    installSystem({ template, actors: [{ type: 'hero', items: [], toObject: () => ({ system }) }] });
-    const byPath = new Map(new SchemaExtractor().extractActorType('hero').fields.map(f => [f.path, f]));
-    assert.equal(byPath.get('system.age').type, 'number');
-    assert.equal(byPath.get('system.tags').element, 'string');
+    const learn = (system, extra) => {
+        installSystem({ template, actors: [{ type: 'hero', items: [], toObject: () => ({ system }), ...extra }] });
+        return new Map(new SchemaExtractor().extractActorType('hero').fields.map(f => [f.path, f]));
+    };
+    const good = learn({ age: '30', tags: [{ title: 'Trait', value: 'brave' }] });
+    assert.equal(good.get('system.age').type, 'number');
+    assert.deepEqual(good.get('system.tags').element, { title: 'string', value: 'string' });
+    assert.deepEqual(build('hero', { tags: ['brave', { title: 'a' }] }).system, {});
+    assert.deepEqual(build('hero', { tags: ['brave', { title: 'a', value: 'b' }] }).system, { tags: [{ title: 'a', value: 'b' }] });
+
+    // Nothing is learnt from plain texts, from generated characters or from ones with foreign data.
+    assert.equal(learn({ tags: ['brave'] }).has('system.tags'), false);
+    const tags = [{ title: 'Trait' }];
+    assert.equal(learn({ tags }, { flags: { 'ai-gm': { generated: true } } }).has('system.tags'), false);
+    assert.equal(learn({ tags, concept: 'x' }).has('system.tags'), false);
 });
 
 test('loose answers are converted and wrong ones are reported', () => {

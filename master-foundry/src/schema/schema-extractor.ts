@@ -2,6 +2,7 @@
 
 import type { ActorSchema, FieldDefinition } from '../types/index.js';
 import type { SystemSkillRegistry } from '../skills/system-skill.js';
+import { MODULE_ID } from '../settings.js';
 import { isObject, readTypeSchema, type DocumentName, type TypeSchema } from './field-reader.js';
 
 interface ItemSchemaResult {
@@ -112,12 +113,23 @@ export class SchemaExtractor {
         }));
     }
 
+    /**
+     * Whether a document shows how the system stores its data. Generated ones do not: learning from them would
+     * repeat their mistakes. The ones from before they were marked are recognised by keys foreign to the template.
+     */
+    isTrusted(documentName: DocumentName, document: any): boolean {
+        if (document.flags?.[MODULE_ID]?.generated) return false;
+        const template = game.model?.[documentName]?.[document.type];
+        if (CONFIG[documentName]?.dataModels?.[document.type] || !template || !Object.keys(template).length) return true;
+        return Object.keys(document.toObject().system ?? {}).every(key => key in template);
+    }
+
     private example(documentName: DocumentName, type: string): Record<string, any> | undefined {
         const found: any[] = [];
         const collect = (documents: Iterable<any>): void => {
             for (const document of documents) {
                 if (found.length >= MAX_EXAMPLES) return;
-                if (document.type === type) found.push(document.toObject().system);
+                if (document.type === type && this.isTrusted(documentName, document)) found.push(document.toObject().system);
             }
         };
         const reference = this.references.get(`${documentName}.${type}`);
