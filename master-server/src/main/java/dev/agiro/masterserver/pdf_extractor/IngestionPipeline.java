@@ -151,6 +151,7 @@ public class IngestionPipeline {
 
         } catch (Exception e) {
             log.error("[{}] Ingestion failed", book.getBookId(), e);
+            discardPartialImport(book.getBookId());
             book.setStatus("FAILED");
             sendProgress(sessionId, IngestionEvent.builder()
                     .bookId(book.getBookId()).worldId(worldId).status("FAILED").progress(100)
@@ -234,6 +235,7 @@ public class IngestionPipeline {
             completeStructuredIngestion(book, request.getSessionId(), foundrySystem, classifiedChunks, entityDocs);
         } catch (Exception e) {
             log.error("[{}] Compendium ingestion failed", book.getBookId(), e);
+            discardPartialImport(book.getBookId());
             book.setStatus("FAILED");
             sendProgress(request.getSessionId(), IngestionEvent.builder()
                     .bookId(book.getBookId()).worldId(worldId).status("FAILED").progress(100)
@@ -255,9 +257,41 @@ public class IngestionPipeline {
     }
 
     public void deleteBook(String bookId) {
+        int chunks = deleteChunks(bookId);
         bookRegistry.remove(bookId);
-        // TODO: also delete documents from vector store filtered by book_id == bookId
-        log.info("Book {} removed from registry", bookId);
+        log.info("Book {} deleted with {} chunks", bookId, chunks);
+    }
+
+    private int deleteChunks(String bookId) {
+        return jdbcTemplate.update("DELETE FROM vector_store WHERE metadata->>'book_id' = ?", bookId);
+    }
+
+    /** Importing something again replaces it. Called once the new copy is stored, so a failure never loses the old one. */
+    private void deletePreviousImports(BookDto book) {
+        bookRegistry.values().stream()
+                .filter(other -> isPreviousImport(other, book))
+                .map(BookDto::getBookId)
+                .toList()
+                .forEach(this::deleteBook);
+    }
+
+    static boolean isPreviousImport(BookDto other, BookDto book) {
+        // Different PDFs can share a file name; a compendium's id is unique, but its label depends on the language
+        boolean sameTitle = "compendium".equals(book.getSourceType()) || Objects.equals(other.getBookTitle(), book.getBookTitle());
+        return !other.getBookId().equals(book.getBookId())
+                && Set.of("COMPLETED", "FAILED").contains(other.getStatus())
+                && Objects.equals(other.getWorldId(), book.getWorldId())
+                && Objects.equals(other.getSourceType(), book.getSourceType())
+                && Objects.equals(other.getSourceId(), book.getSourceId())
+                && sameTitle;
+    }
+
+    private void discardPartialImport(String bookId) {
+        try {
+            deleteChunks(bookId);
+        } catch (Exception e) {
+            log.warn("[{}] Could not delete the chunks of the failed import: {}", bookId, e.getMessage());
+        }
     }
 
     // ─── Rebuild registry on startup ──────────────────────────────────────
@@ -272,6 +306,7 @@ public class IngestionPipeline {
                            COALESCE(min(metadata->>'foundry_system'), 'unknown') AS foundry_system,
                            COALESCE(min(metadata->>'book_title'), 'unknown')     AS book_title,
                            COALESCE(min(metadata->>'file_name'), 'unknown')      AS file_name,
+                           COALESCE(min(metadata->>'source_type'), 'pdf')        AS source_type,
                            count(*) FILTER (WHERE metadata->>'document_type' IS DISTINCT FROM 'extracted_entity') AS chunks,
                            count(*) FILTER (WHERE metadata->>'document_type' = 'extracted_entity')                AS entities
                     FROM vector_store
@@ -285,7 +320,7 @@ public class IngestionPipeline {
                         .foundrySystem(rs.getString("foundry_system"))
                         .bookTitle(rs.getString("book_title"))
                         .fileName(fileName)
-                        .sourceType(fileName.contains(".") ? "pdf" : "compendium")
+                        .sourceType(rs.getString("source_type"))
                         .sourceId(fileName)
                         .chunkCount(rs.getInt("chunks"))
                         .entityCount(rs.getInt("entities"))
@@ -376,6 +411,7 @@ public class IngestionPipeline {
                 .build(), WebSocketMessage.MessageType.INGESTION_PROGRESS);
 
         storeWithRateLimit(allDocuments);
+        deletePreviousImports(book);
 
         try {
             log.info("[{}] Enriching system profile for {}", bookId, foundrySystem);
